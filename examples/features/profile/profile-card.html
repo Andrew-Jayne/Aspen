@@ -1,0 +1,22 @@
+<div class="profile-card">
+  <div class="profile-card__head">
+    <span class="avatar avatar--large" data-ref="initials"></span>
+    <div>
+      <strong data-ref="name"></strong>
+      <p data-ref="bio"></p>
+    </div>
+  </div>
+  <ul class="tags" data-ref="tags"></ul>
+  <label>Name <input type="text" data-ref="nameInput" /></label>
+  <label>Bio <textarea data-ref="bioInput"></textarea></label>
+  <label>Tags (comma-separated) <input type="text" data-ref="tagInput" /></label>
+  <div class="row">
+    <button type="button" data-ref="save">Save</button>
+    <button type="button" class="button--danger" data-ref="remove">Remove user</button>
+  </div>
+  <p class="status" data-ref="status">
+    <span data-variant="needsName" hidden>A user needs a name.</span>
+    <span data-variant="saved" hidden>Saved.</span>
+    <span data-variant="keepOne" hidden>Keep at least one user.</span>
+  </p>
+</div>

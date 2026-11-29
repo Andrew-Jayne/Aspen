@@ -1,8 +1,11 @@
-import { StateLeaf, StateTree } from "aspen";
-import { renderCounters } from "./features/counters.ts";
-import { renderProfile } from "./features/profile.ts";
-import { renderTheme } from "./features/theme.ts";
-import type { Notification, Profile, Theme } from "./types.ts";
+import { Shape, StateLeaf, StateTree } from "aspen";
+import {
+  Level,
+  NotificationShape,
+  PointShape,
+  Profile,
+  Theme,
+} from "@/types.ts";
 
 // Each tree owns one area of the app. A grove needs every tree's namespace to
 // be distinct and not a prefix of another's, so they share "demo." but end in
@@ -11,43 +14,65 @@ import type { Notification, Profile, Theme } from "./types.ts";
 export class SettingsTree extends StateTree {
   namespace = "demo.settings:";
 
-  theme = StateLeaf.string<Theme>({
+  theme = StateLeaf.enum(Theme, {
     bootMirror: true,
-    default: "light",
-    allowed: ["light", "dark"],
-    onUpdate: [renderTheme],
+    default: Theme.LIGHT,
+  });
+
+  compact = StateLeaf.boolean({ default: false });
+
+  volume = StateLeaf.number({
+    default: 5,
+    allowed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
   });
 }
 
 export class ActivityTree extends StateTree {
   namespace = "demo.activity:";
 
-  persistCount = StateLeaf.number({
-    default: 0,
-    onUpdate: [renderCounters],
+  persistCount = StateLeaf.number({ default: 0 });
+
+  sessionCount = StateLeaf.number({ persistent: false, default: 0 });
+
+  // The quietest notification level that still gets a toast.
+  minLevel = StateLeaf.enum(Level, { default: Level.INFO });
+
+  notification = StateLeaf.object(NotificationShape, {
+    persistent: false,
+    default: { id: "", message: "", level: Level.INFO },
   });
 
-  sessionCount = StateLeaf.number({
+  // Ephemeral: where the polling session last saw the cursor.
+  cursor = StateLeaf.object(PointShape, {
     persistent: false,
-    default: 0,
-    onUpdate: [renderCounters],
+    default: { left: 0, top: 0 },
   });
 
-  notification = StateLeaf.object<Notification>({
-    persistent: false,
-    default: { id: "", message: "", level: "info" },
-  });
+  watching = StateLeaf.boolean({ persistent: false, default: false });
+}
+
+export class BankTree extends StateTree {
+  namespace = "demo.bank:";
+
+  checking = StateLeaf.number({ default: 100 });
+
+  savings = StateLeaf.number({ default: 0 });
 }
 
 export class UserTree extends StateTree {
   namespace = "demo.user:";
 
-  profile = StateLeaf.object<Profile>({
-    default: {
-      name: "Ada Lovelace",
-      bio: "Mathematician and writer.",
-      tags: ["math", "computing"],
-    },
-    onUpdate: [renderProfile],
+  nickname = StateLeaf.string({ default: "Klaus" });
+
+  // Every user, stored as plain data and rebuilt into Profile models on read.
+  profiles = StateLeaf.array(Shape.model(Profile), {
+    default: [
+      new Profile({ id: "klaus", name: "Klaus", bio: "", tags: [] }),
+      new Profile({ id: "walter", name: "Walter", bio: "", tags: [] }),
+      new Profile({ id: "stein", name: "Stein", bio: "", tags: [] }),
+    ],
   });
+
+  // Ephemeral, so each tab can have a different user open.
+  activeId = StateLeaf.string({ persistent: false, default: "klaus" });
 }

@@ -1,41 +1,53 @@
-import { find } from "../dom.ts";
-import { grove } from "../grove.ts";
+import { Dom, View } from "aspen";
+import BACKUP_HTML from "@/features/backup/backup.html?raw";
+import { grove } from "@/grove.ts";
 
-function showExport(): void {
-  find("#backup-data", HTMLTextAreaElement).value = JSON.stringify(
-    grove.exportPersistent(),
-    null,
-    2,
-  );
-}
+export const BackupView = View.define({
+  html: BACKUP_HTML,
+  refs: {
+    exportButton: HTMLButtonElement,
+    importButton: HTMLButtonElement,
+    status: HTMLSpanElement,
+    rejectReason: HTMLSpanElement,
+    data: HTMLTextAreaElement,
+  },
+  setup(view) {
+    const { status, data } = view.refs;
 
-export function initBackup(): void {
-  const status = find("#backup-status", HTMLElement);
+    // One call covers every tree in the grove.
+    view.on(view.refs.exportButton, "click", () => {
+      data.value = JSON.stringify(grove.exportPersistent(), null, 2);
+      Dom.showVariant(status, "exported");
+    });
 
-  // One call covers every tree in the grove.
-  find("#backup-export", HTMLButtonElement).addEventListener("click", () => {
-    showExport();
-    status.textContent = "Exported every tree's persistent leaves.";
-  });
-
-  find("#backup-import", HTMLButtonElement).addEventListener(
-    "click",
-    async () => {
-      let data: unknown;
+    view.on(view.refs.importButton, "click", async () => {
+      let parsed: unknown;
       try {
-        data = JSON.parse(find("#backup-data", HTMLTextAreaElement).value);
+        parsed = JSON.parse(data.value);
       } catch {
-        status.textContent = "That isn't valid JSON.";
+        Dom.showVariant(status, "invalidJson");
         return;
       }
-      if (typeof data !== "object" || data === null || Array.isArray(data)) {
-        status.textContent = "Expected a JSON object of storage keys.";
+      if (
+        typeof parsed !== "object" ||
+        parsed === null ||
+        Array.isArray(parsed) === true
+      ) {
+        Dom.showVariant(status, "notObject");
         return;
       }
 
-      // Each tree picks out the keys under its own namespace.
-      await grove.importPersistent(data as Record<string, unknown>);
-      status.textContent = "Imported into every tree.";
-    },
-  );
-}
+      // Every value is checked against its leaf's shape before anything is
+      // written, and the import commits as one transaction. The reason
+      // names the field, so it's the one message that has to come from code.
+      try {
+        await grove.importPersistent(parsed as Record<string, unknown>);
+      } catch (error) {
+        view.refs.rejectReason.textContent = String(error);
+        Dom.showVariant(status, "rejected");
+        return;
+      }
+      Dom.showVariant(status, "imported");
+    });
+  },
+});

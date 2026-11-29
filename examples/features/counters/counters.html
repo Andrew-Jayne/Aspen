@@ -1,0 +1,25 @@
+<section>
+  <h2>Counters (modify + batching)</h2>
+  <p>
+    The persistent counter survives a reload and uses <code>modify()</code>,
+    an atomic read-modify-write: click it in two tabs and every click counts.
+    "+10 at once" stages ten writes that commit in a single IndexedDB
+    transaction. The session counter resets on reload.
+  </p>
+  <div class="row">
+    <button type="button" data-ref="increment">+1 persistent</button>
+    <!-- data-burst is how many writes the button stages. -->
+    <button type="button" data-burst="10" data-ref="burst">+10 at once</button>
+    <span>Count: <strong data-ref="persistCount">0</strong></span>
+    <button type="button" class="button--danger" data-ref="resetPersist">Reset</button>
+  </div>
+  <p class="status" data-ref="status">
+    <span data-variant="staged" hidden>10 modify() calls staged…</span>
+    <span data-variant="committed" hidden>10 modify() calls committed in one batch.</span>
+    <span data-variant="reset" hidden>Persistent counter reset to 0 in every tab.</span>
+  </p>
+  <div class="row">
+    <button type="button" data-ref="sessionIncrement">+1 session</button>
+    <span>Count: <strong data-ref="sessionCount">0</strong></span>
+  </div>
+</section>

@@ -1,17 +1,21 @@
-import { grove } from "../grove.ts";
-import { find } from "../dom.ts";
+import { Bind, View } from "aspen";
+import THEME_HTML from "@/features/theme/theme.html?raw";
+import { grove } from "@/grove.ts";
+import { Theme } from "@/types.ts";
 
-const BUTTON_LABELS = { light: "Dark mode", dark: "Light mode" } as const;
-
-export function renderTheme(): void {
-  const theme = grove.settings.theme.value;
-  document.documentElement.dataset["theme"] = theme;
-  find("#theme-btn", HTMLButtonElement).textContent = BUTTON_LABELS[theme];
-}
-
-export function initTheme(): void {
-  find("#theme-btn", HTMLButtonElement).addEventListener("click", () => {
+export const ThemeView = View.define({
+  html: THEME_HTML,
+  refs: { toggle: HTMLButtonElement },
+  setup(view) {
     const { theme } = grove.settings;
-    void theme.update(theme.value === "dark" ? "light" : "dark");
-  });
-}
+
+    // Bindings can reach outside the view's own markup: the page root here.
+    view.bind(Bind.attribute(theme, document.documentElement, "data-theme"));
+    // Both labels live in theme.html; the theme picks which one shows.
+    view.bind(Bind.variant(theme, view.refs.toggle));
+
+    view.on(view.refs.toggle, "click", () => {
+      void theme.update(Theme.next(theme.value));
+    });
+  },
+});

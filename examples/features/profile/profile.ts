@@ -1,35 +1,59 @@
-import { grove } from "../grove.ts";
-import { find } from "../dom.ts";
+import { Bind, View } from "aspen";
+import PROFILE_HTML from "@/features/profile/profile.html?raw";
+import {
+  ProfileCardView,
+  profileById,
+} from "@/features/profile/profile-card.ts";
+import { UserRowView } from "@/features/profile/user-row.ts";
+import { grove } from "@/grove.ts";
+import { Profile } from "@/types.ts";
 
-export function renderProfile(): void {
-  const profile = grove.user.profile.value;
-  find("#profile-name", HTMLElement).textContent = profile.name;
-  find("#profile-bio", HTMLElement).textContent = profile.bio;
-  find("#profile-tags", HTMLUListElement).replaceChildren(
-    ...profile.tags.map((tag) => {
-      const item = document.createElement("li");
-      item.textContent = tag;
-      return item;
-    }),
-  );
-  find("#name-input", HTMLInputElement).value = profile.name;
-  find("#bio-input", HTMLTextAreaElement).value = profile.bio;
-  find("#tag-input", HTMLInputElement).value = profile.tags.join(", ");
-}
+export const ProfileView = View.define({
+  html: PROFILE_HTML,
+  refs: {
+    users: HTMLUListElement,
+    add: HTMLButtonElement,
+    card: HTMLDivElement,
+  },
+  setup(view) {
+    const { profiles, activeId } = grove.user;
+    let openedNew = "";
 
-function parseTags(raw: string): string[] {
-  return raw
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter((tag) => tag.length > 0);
-}
+    view.bind(
+      Bind.views(profiles, view.refs.users, {
+        items: (list) => list,
+        key: (profile) => profile.id,
+        view: UserRowView,
+        props: (profile) => ({ profile, activeId }),
+      }),
+    );
 
-export function initProfile(): void {
-  find("#profile-save", HTMLButtonElement).addEventListener("click", () => {
-    void grove.user.profile.update({
-      name: find("#name-input", HTMLInputElement).value,
-      bio: find("#bio-input", HTMLTextAreaElement).value,
-      tags: parseTags(find("#tag-input", HTMLInputElement).value),
+    // One card at a time: picking another user replaces it, which unmounts
+    // the old card and everything it bound.
+    function showActiveUser(): void {
+      const profile = profileById(profiles.value, activeId.value);
+      ProfileCardView.replace(view.refs.card, {
+        profileId: profile.id,
+        isNew: profile.id === openedNew,
+      });
+      openedNew = "";
+    }
+    showActiveUser();
+    view.listen(activeId, showActiveUser);
+
+    view.on(view.refs.add, "click", async () => {
+      const created = new Profile({
+        id: crypto.randomUUID(),
+        name: "New user",
+        bio: "",
+        tags: [],
+      });
+      openedNew = created.id;
+      // One transaction: the user is added and opened together.
+      await grove.transaction(() => {
+        void profiles.update([...profiles.value, created]);
+        void activeId.update(created.id);
+      });
     });
-  });
-}
+  },
+});

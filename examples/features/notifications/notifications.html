@@ -1,0 +1,16 @@
+<section>
+  <h2>Notifications (one view per file)</h2>
+  <p>
+    Each level is its own toast view, mounted from its own static file
+    (<code>toast-info.html</code>, <code>toast-warn.html</code>,
+    <code>toast-error.html</code>) and driven by one shared setup. Info fades
+    after 4s, warnings after 7s, and errors stay until dismissed. Toasts
+    below the minimum level set in Bindings aren't shown.
+  </p>
+  <div class="row">
+    <button type="button" class="button--info" data-ref="sendInfo">Send info</button>
+    <button type="button" class="button--warn" data-ref="sendWarn">Send warning</button>
+    <button type="button" class="button--danger" data-ref="sendError">Send error</button>
+  </div>
+  <div class="toast-zone" data-ref="zone"></div>
+</section>

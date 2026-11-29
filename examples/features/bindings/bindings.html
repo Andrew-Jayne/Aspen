@@ -1,0 +1,13 @@
+<section>
+  <h2>Bindings (Bind)</h2>
+  <p>
+    Each control is two-way bound to a leaf with no render function. Values
+    the leaf rejects are marked invalid and snap back on blur.
+  </p>
+  <label>Nickname <input type="text" data-ref="nickname" /></label>
+  <p>Hello, <strong data-ref="nicknameEcho"></strong>.</p>
+  <label>Volume, 0–10 <input type="number" data-ref="volume" /></label>
+  <p>Volume: <strong data-ref="volumeEcho"></strong></p>
+  <label class="row"><input type="checkbox" data-ref="compact" /> Compact layout</label>
+  <label>Show toasts from level <select data-ref="level"></select></label>
+</section>

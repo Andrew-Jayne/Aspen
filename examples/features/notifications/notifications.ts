@@ -1,46 +1,57 @@
-import { grove } from "../grove.ts";
-import { find } from "../dom.ts";
-import { LEVELS, type Notification } from "../types.ts";
+import { View } from "aspen";
+import NOTIFICATIONS_HTML from "@/features/notifications/notifications.html?raw";
+import { TOAST_VIEWS } from "@/features/notifications/toast.ts";
+import { grove } from "@/grove.ts";
+import { Level } from "@/types.ts";
 
-const TOAST_LIFETIME_MS = 4000;
+const MESSAGES: Readonly<Record<Level, string>> = {
+  [Level.INFO]: "Sync finished",
+  [Level.WARN]: "Storage is getting full",
+  [Level.ERROR]: "A write failed and was rolled back",
+};
 
-function buildToast(notification: Notification): HTMLDivElement {
-  const toast = document.createElement("div");
-  toast.className = `toast toast--${notification.level}`;
-  toast.dataset["id"] = notification.id;
-  toast.textContent = notification.message;
+export const NotificationsView = View.define({
+  html: NOTIFICATIONS_HTML,
+  refs: {
+    sendInfo: HTMLButtonElement,
+    sendWarn: HTMLButtonElement,
+    sendError: HTMLButtonElement,
+    zone: HTMLDivElement,
+  },
+  setup(view) {
+    const { notification, minLevel } = grove.activity;
+    let sent = 0;
+    let lastShown = "";
 
-  const dismiss = document.createElement("button");
-  dismiss.type = "button";
-  dismiss.textContent = "×";
-  dismiss.addEventListener("click", () => toast.remove());
-  toast.append(dismiss);
-  return toast;
-}
+    function send(level: Level): void {
+      sent += 1;
+      void notification.update({
+        id: crypto.randomUUID(),
+        message: `${MESSAGES[level]} (#${sent})`,
+        level,
+      });
+    }
+    view.on(view.refs.sendInfo, "click", () => send(Level.INFO));
+    view.on(view.refs.sendWarn, "click", () => send(Level.WARN));
+    view.on(view.refs.sendError, "click", () => send(Level.ERROR));
 
-function mountToast(): void {
-  const notification = grove.activity.notification.value;
-  if (notification.id === "") return;
-
-  const zone = find("#toast-zone", HTMLDivElement);
-  if (zone.querySelector(`[data-id="${notification.id}"]`) !== null) return;
-
-  const toast = buildToast(notification);
-  zone.append(toast);
-  setTimeout(() => toast.remove(), TOAST_LIFETIME_MS);
-}
-
-export function initNotifications(): void {
-  let sent = 0;
-  find("#notify-btn", HTMLButtonElement).addEventListener("click", () => {
-    sent += 1;
-    void grove.activity.notification.update({
-      id: crypto.randomUUID(),
-      message: `Demo notification #${sent}`,
-      level: LEVELS[sent % LEVELS.length] ?? "info",
-    });
-  });
-
-  // Registered after tree creation, which is what "dynamic listen" means.
-  grove.activity.notification.listen(mountToast);
-}
+    // bootstrap() re-runs listeners with the current value; only a new id
+    // gets a toast. The level picks which view (and so which file) mounts.
+    function showToast(): void {
+      const current = notification.value;
+      if (current.id === "" || current.id === lastShown) return;
+      lastShown = current.id;
+      // Enum members keep their declared order: info < warn < error.
+      if (
+        Level.values.indexOf(current.level) <
+        Level.values.indexOf(minLevel.value)
+      ) {
+        return;
+      }
+      view.mount(TOAST_VIEWS[current.level], view.refs.zone, {
+        notification: current,
+      });
+    }
+    view.listen(notification, showToast);
+  },
+});

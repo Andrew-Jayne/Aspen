@@ -1,0 +1,14 @@
+<section>
+  <h2>Users (Model list + keyed views)</h2>
+  <p>
+    Users are a list of <code>Profile</code> models. Each row is a keyed
+    view: edit a user and only that row remounts. The open user is a card
+    view swapped in when you pick someone else, and it's per tab, so two
+    tabs can edit different users while the list itself syncs.
+  </p>
+  <div class="row">
+    <ul class="users" data-ref="users"></ul>
+    <button type="button" data-ref="add">Add user</button>
+  </div>
+  <div data-ref="card"></div>
+</section>

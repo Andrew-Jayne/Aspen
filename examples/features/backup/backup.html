@@ -1,0 +1,20 @@
+<section>
+  <h2>Backup (grove-wide export / import)</h2>
+  <p>
+    One <code>exportPersistent()</code> on the grove gathers every tree's
+    persistent leaves. Edit the JSON and import it back: the whole import is
+    one transaction, and a value that doesn't fit its leaf rejects all of it.
+  </p>
+  <div class="row">
+    <button type="button" data-ref="exportButton">Export</button>
+    <button type="button" data-ref="importButton">Import</button>
+    <span class="status" data-ref="status">
+      <span data-variant="exported" hidden>Exported every tree's persistent leaves.</span>
+      <span data-variant="invalidJson" hidden>That isn't valid JSON.</span>
+      <span data-variant="notObject" hidden>Expected a JSON object of storage keys.</span>
+      <span data-variant="imported" hidden>Imported into every tree.</span>
+      <span data-variant="rejected" hidden data-ref="rejectReason"></span>
+    </span>
+  </div>
+  <textarea spellcheck="false" data-ref="data"></textarea>
+</section>
