@@ -462,8 +462,23 @@ input[type="checkbox"] {
 .button--danger:hover {
   border-color: var(--red);
 }
+/* Pinned to the top of the window, so a notice is seen wherever you've scrolled. */
+#notices {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  padding: 0.6rem 1rem 0;
+  pointer-events: none;
+}
 .banner {
-  margin: 0.8rem 0 0;
+  max-width: 1180px;
+  width: 100%;
+  pointer-events: auto;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
   padding: 0.6rem 0.9rem;
   border-radius: var(--radius);
   border: 1px solid var(--red);
