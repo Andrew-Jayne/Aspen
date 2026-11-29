@@ -10,7 +10,9 @@ type ShapeKind =
   | "record"
   | "nullable"
   | "instance"
-  | "model";
+  | "model"
+  | "union"
+  | "literal";
 
 type AnyShape = Shape<unknown, unknown, unknown>;
 
@@ -39,6 +41,34 @@ type FieldData<Fields extends ShapeFields> = {
 type FieldInputs<Fields extends ShapeFields> = {
   readonly [Field in keyof Fields]: ShapeInput<Fields[Field]>;
 };
+
+type UnionMembers = Readonly<Record<string, ShapeFields>>;
+
+/** One member of a tagged union: its tag, then its own fields. */
+type UnionMember<
+  Tag extends string,
+  Name,
+  Fields extends ShapeFields,
+  Pick extends "value" | "data" | "input",
+> = {
+  readonly [Field in Tag | keyof Fields]: Field extends Tag
+    ? Name
+    : Field extends keyof Fields
+      ? Pick extends "value"
+        ? ShapeValue<Fields[Field]>
+        : Pick extends "data"
+          ? ShapeData<Fields[Field]>
+          : ShapeInput<Fields[Field]>
+      : never;
+};
+
+type UnionOf<
+  Tag extends string,
+  Members extends UnionMembers,
+  Pick extends "value" | "data" | "input",
+> = {
+  [Name in keyof Members & string]: UnionMember<Tag, Name, Members[Name], Pick>;
+}[keyof Members & string];
 
 type InstanceClass<Instance> = abstract new (...args: never[]) => Instance;
 
@@ -360,6 +390,132 @@ class Shape<Value, Data = Value, Input = Value> {
       Readonly<Record<string, EntryData>>,
       Readonly<Record<string, EntryInput>>
     >("record", description, entry.plain, parseRecord, dumpRecord);
+  }
+
+  /** Exactly this one value: Shape.literal("draft"). */
+  public static literal<const Literal extends string | number | boolean>(
+    literal: Literal,
+  ): Shape<Literal> {
+    if (
+      typeof literal !== "string" &&
+      typeof literal !== "number" &&
+      typeof literal !== "boolean"
+    ) {
+      throw new Error(
+        "[Aspen] Shape.literal() needs a string, number or boolean",
+      );
+    }
+    const description = JSON.stringify(literal);
+    function parseLiteral(value: unknown, path: string): Parsed {
+      if (value === literal) return { ok: true, value };
+      return Shape.mismatch(path, description, value);
+    }
+    return new Shape<Literal>(
+      "literal",
+      description,
+      true,
+      parseLiteral,
+      Shape.UNCHANGED,
+    );
+  }
+
+  /**
+   * A tagged union of exact objects: the `tag` field names the member, and
+   * each member lists only its own fields (the union owns the tag).
+   *
+   *   Shape.union("type", {
+   *     text: { text: Shape.string() },
+   *     image: { url: Shape.string(), alt: Shape.string() },
+   *   })
+   *   // { type: "text"; text: string } | { type: "image"; url: string; alt: string }
+   *
+   * The tag picks the member to check, so errors name the right one.
+   */
+  public static union<
+    const Tag extends string,
+    const Members extends UnionMembers,
+  >(
+    tag: Tag,
+    members: Members,
+  ): Shape<
+    UnionOf<Tag, Members, "value">,
+    UnionOf<Tag, Members, "data">,
+    UnionOf<Tag, Members, "input">
+  > {
+    if (typeof tag !== "string" || tag === "") {
+      throw new Error("[Aspen] Shape.union() needs a tag field name");
+    }
+    if (Shape.isPlainObject(members) === false) {
+      throw new Error(
+        "[Aspen] Shape.union() needs members: { name: { field: Shape } }",
+      );
+    }
+    const names = Object.keys(members);
+    if (names.length === 0) {
+      throw new Error("[Aspen] Shape.union() needs at least one member");
+    }
+    const objects = new Map<string, AnyShape>();
+    let plain = true;
+    for (const name of names) {
+      const fields = members[name] as ShapeFields;
+      if (Object.hasOwn(fields, tag) === true) {
+        throw new Error(
+          `[Aspen] Union member "${name}" declares "${tag}" itself; the union adds the tag, so list only the member's own fields`,
+        );
+      }
+      const object = Shape.object(fields) as AnyShape;
+      if (object.plain === false) plain = false;
+      objects.set(name, object);
+    }
+    const tags = names.map((name) => JSON.stringify(name)).join(" | ");
+    const description = `union of ${tag}: ${tags}`;
+
+    function parseUnion(value: unknown, path: string): Parsed {
+      if (Shape.isPlainObject(value) === false) {
+        return Shape.mismatch(path, description, value);
+      }
+      const tagPath = Shape.join(path, tag);
+      if (Object.hasOwn(value, tag) === false) {
+        return {
+          ok: false,
+          problem: `"${tagPath}": expected ${tags}, but the field is missing`,
+        };
+      }
+      const member = objects.get(String(value[tag]));
+      if (typeof value[tag] !== "string" || member === undefined) {
+        return Shape.mismatch(tagPath, tags, value[tag]);
+      }
+      // The member checks everything but the tag, which the union owns.
+      const rest: Record<string, unknown> = { ...value };
+      delete rest[tag];
+      const parsed = member.parser(rest, path);
+      if (parsed.ok === false) return parsed;
+      if (parsed.value === rest) return { ok: true, value };
+      return {
+        ok: true,
+        value: { [tag]: value[tag], ...(parsed.value as object) },
+      };
+    }
+
+    let dumpUnion = Shape.UNCHANGED;
+    if (plain === false) {
+      dumpUnion = (value) => {
+        const record = value as Record<string, unknown>;
+        const rest: Record<string, unknown> = { ...record };
+        delete rest[tag];
+        return {
+          [tag]: record[tag],
+          ...((objects.get(String(record[tag])) as AnyShape).dumper(
+            rest,
+          ) as object),
+        };
+      };
+    }
+    return new Shape<
+      UnionOf<Tag, Members, "value">,
+      UnionOf<Tag, Members, "data">,
+      UnionOf<Tag, Members, "input">
+    >("union", description, plain, parseUnion, dumpUnion);
   }
 
   public static nullable<Inner, InnerData, InnerInput>(
