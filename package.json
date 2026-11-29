@@ -18,11 +18,11 @@
     "dist"
   ],
   "scripts": {
-    "build": "node scripts/bundle-js.ts && node scripts/bundle-ts.ts",
-    "build:ts-only": "node scripts/bundle-ts.ts",
-    "build:js-only": "node scripts/bundle-js.ts",
+    "build": "node scripts/build.ts",
+    "build:ts-only": "node scripts/build.ts ts",
+    "build:js-only": "node scripts/build.ts js",
     "typecheck": "tsc",
-    "lint": "biome check --write src/ && explicitjs src/"
+    "lint": "biome check --write src/ scripts/ examples/ && explicitjs src/ && explicitjs scripts/ && explicitjs examples/"
   },
   "devDependencies": {
     "@biomejs/biome": "latest",
