@@ -1,10 +1,11 @@
+import { StateLeaf } from "./leaf.ts";
 import { Remote } from "./remote.ts";
 import { IndexedDBBackend } from "./storage.ts";
 import { StateTree } from "./tree.ts";
 
 type GroveSelf = Pick<StateGrove, keyof StateGrove>;
 
-interface TreeClass {
+interface PlantableTree {
   create(persistenceUrl: string | null): Promise<Readonly<StateTree>>;
 }
 
@@ -37,7 +38,25 @@ export abstract class StateGrove {
     this.persistenceUrl = persistenceUrl;
   }
 
+  /**
+   * Whether writes still reach IndexedDB. False after the database is deleted,
+   * upgraded in another tab or dropped by the browser: the app keeps working
+   * from memory, but nothing more is saved until a reload.
+   */
+  public get persisting(): boolean {
+    return IndexedDBBackend.gateway.persisting;
+  }
+
   // Public methods
+
+  /**
+   * Calls `listener` once if saving stops (see persisting), say to show a
+   * "changes aren't being saved" banner. Returns an unsubscribe function.
+   */
+  public onPersistenceLost(this: GroveSelf, listener: () => void): () => void {
+    StateGrove.requireGrove(this, "onPersistenceLost");
+    return IndexedDBBackend.gateway.onLost(listener);
+  }
 
   public bootstrap(this: GroveSelf): void {
     StateGrove.requireGrove(this, "bootstrap");
@@ -61,13 +80,24 @@ export abstract class StateGrove {
   ): Promise<void> {
     StateGrove.requireGrove(this, "importPersistent");
     for (const tree of StateGrove.treesOf(this)) {
-      tree.checkImport(data);
+      tree.ensureImportable(data);
     }
+    // Every tree's writes join one transaction, so the import lands
+    // all-or-nothing across the whole grove.
     const imports: Promise<void>[] = [];
-    for (const tree of StateGrove.treesOf(this)) {
-      imports.push(tree.importPersistent(data));
-    }
+    const trees = StateGrove.treesOf(this);
+    await StateLeaf.transaction(function stageGroveImport() {
+      for (const tree of trees) {
+        imports.push(tree.importPersistent(data));
+      }
+    });
     await Promise.all(imports);
+  }
+
+  /** Runs `work` as one atomic transaction across every tree; see StateLeaf.transaction(). */
+  public transaction(this: GroveSelf, work: () => void): Promise<void> {
+    StateGrove.requireGrove(this, "transaction");
+    return StateLeaf.transaction(work);
   }
 
   public async pushPersistent(
@@ -149,7 +179,7 @@ export abstract class StateGrove {
 
       // create() claims the tree's namespace before it touches storage, so
       // trees whose prefixes overlap fail here instead of sweeping each other.
-      planted.set(name, await (field as unknown as TreeClass).create(null));
+      planted.set(name, await (field as unknown as PlantableTree).create(null));
     }
 
     for (const [name, tree] of planted) {
