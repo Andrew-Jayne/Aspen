@@ -118,11 +118,21 @@ class AspenBuild {
 
   public static isTypeOnlyImport(statement: ts.ImportDeclaration): boolean {
     const clause = statement.importClause;
-    if (clause === undefined) return false;
-    if (clause.phaseModifier === ts.SyntaxKind.TypeKeyword) return true;
-    if (clause.name !== undefined) return false;
-    if (clause.namedBindings === undefined) return false;
-    if (ts.isNamedImports(clause.namedBindings) === false) return false;
+    if (clause === undefined) {
+      return false;
+    }
+    if (clause.phaseModifier === ts.SyntaxKind.TypeKeyword) {
+      return true;
+    }
+    if (clause.name !== undefined) {
+      return false;
+    }
+    if (clause.namedBindings === undefined) {
+      return false;
+    }
+    if (ts.isNamedImports(clause.namedBindings) === false) {
+      return false;
+    }
     return (
       clause.namedBindings.elements.every(
         (element) => element.isTypeOnly === true,
@@ -143,7 +153,9 @@ class AspenBuild {
         }
         continue;
       }
-      if (ts.isImportDeclaration(statement) === false) continue;
+      if (ts.isImportDeclaration(statement) === false) {
+        continue;
+      }
       const target = AspenBuild.resolveRelative(
         file,
         AspenBuild.specifierOf(statement),
@@ -161,7 +173,9 @@ class AspenBuild {
     const pending = [...roots];
     while (pending.length > 0) {
       const file = pending.pop() as string;
-      if (modules.has(file) === true) continue;
+      if (modules.has(file) === true) {
+        continue;
+      }
       const module = AspenBuild.readModule(file);
       modules.set(file, module);
       pending.push(...module.dependencies);
@@ -171,7 +185,9 @@ class AspenBuild {
     const placed = new Set<string>();
     const visiting: string[] = [];
     function place(file: string): void {
-      if (placed.has(file) === true) return;
+      if (placed.has(file) === true) {
+        return;
+      }
       if (visiting.includes(file) === true) {
         throw new BuildError(
           `Runtime import cycle: ${[...visiting.slice(visiting.indexOf(file)), file].map(AspenBuild.display).join(" → ")}. One of these imports must become \`import type\`.`,
@@ -201,7 +217,9 @@ class AspenBuild {
       ts.isEnumDeclaration(statement) === true ||
       ts.isModuleDeclaration(statement) === true
     ) {
-      if (statement.name === undefined) return [];
+      if (statement.name === undefined) {
+        return [];
+      }
       return [statement.name.getText()];
     }
     if (ts.isVariableStatement(statement) === true) {
@@ -251,19 +269,27 @@ class AspenBuild {
           `${AspenBuild.display(module.file)}: default exports aren't supported`,
         );
       }
-      if (ts.canHaveModifiers(statement) === false) continue;
+      if (ts.canHaveModifiers(statement) === false) {
+        continue;
+      }
       const modifiers = ts.getModifiers(statement);
-      if (modifiers === undefined) continue;
+      if (modifiers === undefined) {
+        continue;
+      }
       for (const modifier of modifiers) {
         if (modifier.kind === ts.SyntaxKind.DefaultKeyword) {
           throw new BuildError(
             `${AspenBuild.display(module.file)}: default exports aren't supported`,
           );
         }
-        if (modifier.kind !== ts.SyntaxKind.ExportKeyword) continue;
+        if (modifier.kind !== ts.SyntaxKind.ExportKeyword) {
+          continue;
+        }
         // Take the keyword and the space after it.
         let end = modifier.getEnd();
-        while (source.text[end] === " ") end += 1;
+        while (source.text[end] === " ") {
+          end += 1;
+        }
         edits.push({ start: modifier.getStart(source), end });
       }
     }
@@ -388,8 +414,12 @@ class AspenBuild {
 
     mkdirSync(AspenBuild.OUT_DIR, { recursive: true });
     const header = AspenBuild.banner();
-    if (buildJs === true) await AspenBuild.buildJavaScript(header);
-    if (buildTs === true) AspenBuild.buildTypeScript(header);
+    if (buildJs === true) {
+      await AspenBuild.buildJavaScript(header);
+    }
+    if (buildTs === true) {
+      AspenBuild.buildTypeScript(header);
+    }
   }
 }
 

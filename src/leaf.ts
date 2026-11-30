@@ -112,7 +112,9 @@ class StateLeaf<ValueType = unknown> {
         );
       }
       const stored = IndexedDBBackend.gateway.getItem(binding.storageKey);
-      if (this.shape.plain === true) return stored as ValueType;
+      if (this.shape.plain === true) {
+        return stored as ValueType;
+      }
       if (stored !== this.revivedFrom) {
         this.revived = this.shape.ensure(stored, binding.name);
         this.revivedFrom = stored;
@@ -358,9 +360,13 @@ class StateLeaf<ValueType = unknown> {
     }
     const unlisten = (): void => {
       const list = this.dynamicCallbacks.get(resolvedWave);
-      if (list === undefined) return;
+      if (list === undefined) {
+        return;
+      }
       const idx = list.indexOf(callback);
-      if (idx !== -1) list.splice(idx, 1);
+      if (idx !== -1) {
+        list.splice(idx, 1);
+      }
     };
     unlisten[Symbol.dispose] = unlisten;
     return unlisten;
@@ -380,14 +386,20 @@ class StateLeaf<ValueType = unknown> {
 
   public accepts(this: StateLeaf<ValueType>, value: unknown): boolean {
     StateLeaf.requireLeaf(this, "accepts");
-    if (this.shape.accepts(value) === false) return false;
+    if (this.shape.accepts(value) === false) {
+      return false;
+    }
     return this.disallowed(value) === null;
   }
 
   public upgrade(this: StateLeaf<ValueType>, value: unknown): unknown {
     StateLeaf.requireLeaf(this, "upgrade");
-    if (this.migrate === null) return value;
-    if (this.accepts(value) === true) return value;
+    if (this.migrate === null) {
+      return value;
+    }
+    if (this.accepts(value) === true) {
+      return value;
+    }
     try {
       return this.migrate(value);
     } catch (error) {
@@ -427,7 +439,9 @@ class StateLeaf<ValueType = unknown> {
 
     if (this.aliases !== null) {
       for (const alias of this.aliases) {
-        if (storage.hasItem(alias) === false) continue;
+        if (storage.hasItem(alias) === false) {
+          continue;
+        }
         if (storage.hasItem(storageKey) === false) {
           writes.push(storage.setItem(storageKey, storage.getItem(alias)));
           console.info(`[Aspen] Migrated "${alias}" → "${storageKey}"`);
@@ -580,7 +594,9 @@ class StateLeaf<ValueType = unknown> {
     if (Shape.sameData(before, this.revivedFrom) === false) {
       this.changed();
     }
-    if (this.bootMirror === false) return pending;
+    if (this.bootMirror === false) {
+      return pending;
+    }
     return pending.then(() => {
       localStorage.setItem(
         storageKey,
@@ -595,7 +611,9 @@ class StateLeaf<ValueType = unknown> {
     this: StateLeaf<ValueType>,
     value: unknown,
   ): string | null {
-    if (this.allowed === null) return null;
+    if (this.allowed === null) {
+      return null;
+    }
     if ((this.allowed as readonly unknown[]).includes(value) === true) {
       return null;
     }
@@ -646,7 +664,9 @@ class StateLeaf<ValueType = unknown> {
   }
 
   private static encodeMirror(value: unknown): string {
-    if (typeof value === "string") return value;
+    if (typeof value === "string") {
+      return value;
+    }
     return JSON.stringify(value);
   }
 }

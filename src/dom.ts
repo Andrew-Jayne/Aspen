@@ -131,7 +131,9 @@ export class Dom {
     for (const option of options) {
       const matches = option.getAttribute("data-variant") === variant;
       option.toggleAttribute("hidden", matches === false);
-      if (matches === true) found = true;
+      if (matches === true) {
+        found = true;
+      }
     }
     if (variant !== null && found === false) {
       throw new Error(
@@ -192,7 +194,9 @@ export class Dom {
   }
 
   private static describe(element: Element): string {
-    if (element.id !== "") return `#${element.id}`;
+    if (element.id !== "") {
+      return `#${element.id}`;
+    }
     return `<${element.tagName.toLowerCase()}>`;
   }
 }

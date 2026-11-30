@@ -316,8 +316,12 @@ export class IndexedDBBackend {
   }
 
   public static freeze<Value>(value: Value): Value {
-    if (typeof value !== "object" || value === null) return value;
-    if (Object.isFrozen(value) === true) return value;
+    if (typeof value !== "object" || value === null) {
+      return value;
+    }
+    if (Object.isFrozen(value) === true) {
+      return value;
+    }
     Object.freeze(value);
     for (const nested of Object.values(value)) {
       IndexedDBBackend.freeze(nested);
@@ -341,8 +345,12 @@ export class IndexedDBBackend {
   }
 
   private rememberForRollback(this: IndexedDBBackend, key: string): void {
-    if (this.openTransaction === null) return;
-    if (this.openTransaction.cacheBefore.has(key) === true) return;
+    if (this.openTransaction === null) {
+      return;
+    }
+    if (this.openTransaction.cacheBefore.has(key) === true) {
+      return;
+    }
     this.openTransaction.cacheBefore.set(key, {
       present: this.cache.has(key),
       value: this.cache.get(key),
@@ -374,7 +382,9 @@ export class IndexedDBBackend {
   }
 
   private restoreCommitted(this: IndexedDBBackend, key: string): boolean {
-    if (this.pendingWrites.has(key) === true) return false;
+    if (this.pendingWrites.has(key) === true) {
+      return false;
+    }
     if (Shape.sameData(this.cache.get(key), this.committed.get(key)) === true) {
       return false;
     }
@@ -389,7 +399,9 @@ export class IndexedDBBackend {
   private notifyWatchers(this: IndexedDBBackend, keys: Iterable<string>): void {
     for (const key of keys) {
       const watchers = this.watchers.get(key);
-      if (watchers === undefined) continue;
+      if (watchers === undefined) {
+        continue;
+      }
       for (const watcher of watchers) {
         watcher.changed();
       }
@@ -401,8 +413,12 @@ export class IndexedDBBackend {
       clearTimeout(this.flushTimer);
       this.flushTimer = null;
     }
-    if (this.openTransaction !== null) return;
-    if (this.buffer.length === 0) return;
+    if (this.openTransaction !== null) {
+      return;
+    }
+    if (this.buffer.length === 0) {
+      return;
+    }
     const batch = this.buffer;
     this.buffer = [];
 
@@ -560,7 +576,9 @@ export class IndexedDBBackend {
   }
 
   private markConnectionLost(this: IndexedDBBackend): void {
-    if (this.connectionLost === true) return;
+    if (this.connectionLost === true) {
+      return;
+    }
     this.connectionLost = true;
     this.database.close();
     console.warn(
@@ -577,14 +595,22 @@ export class IndexedDBBackend {
     event: MessageEvent,
   ): void {
     const message: unknown = event.data;
-    if (Shape.isPlainObject(message) === false) return;
+    if (Shape.isPlainObject(message) === false) {
+      return;
+    }
     const key = message["key"];
-    if (typeof key !== "string") return;
-    if (this.connectionLost === true) return;
+    if (typeof key !== "string") {
+      return;
+    }
+    if (this.connectionLost === true) {
+      return;
+    }
 
     this.tail = this.tail
       .then(async () => {
-        if (this.connectionLost === true) return;
+        if (this.connectionLost === true) {
+          return;
+        }
         const store = this.database
           .transaction(IndexedDBBackend.OBJECT_STORE_NAME, "readonly")
           .objectStore(IndexedDBBackend.OBJECT_STORE_NAME);
@@ -602,7 +628,9 @@ export class IndexedDBBackend {
             return;
           }
           this.committed.delete(key);
-          if (this.pendingWrites.has(key) === false) this.cache.delete(key);
+          if (this.pendingWrites.has(key) === false) {
+            this.cache.delete(key);
+          }
           return;
         }
 
@@ -618,8 +646,12 @@ export class IndexedDBBackend {
           }
         }
         this.committed.set(key, value);
-        if (this.pendingWrites.has(key) === true) return;
-        if (Shape.sameData(value, this.cache.get(key)) === true) return;
+        if (this.pendingWrites.has(key) === true) {
+          return;
+        }
+        if (Shape.sameData(value, this.cache.get(key)) === true) {
+          return;
+        }
         this.cache.set(key, value);
         this.notifyWatchers([key]);
       })

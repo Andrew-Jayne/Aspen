@@ -121,7 +121,9 @@ abstract class Model<Fields extends ShapeFields = ShapeFields> {
     let current: unknown = modelClass;
     while (typeof current === "function") {
       const fields = Model.registry.get(current);
-      if (fields !== undefined) return fields;
+      if (fields !== undefined) {
+        return fields;
+      }
       current = Object.getPrototypeOf(current);
     }
     throw new Error(

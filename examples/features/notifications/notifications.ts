@@ -37,7 +37,9 @@ export const NotificationsView = View.define({
 
     function showToast(): void {
       const current = notification.value;
-      if (current.id === "" || current.id === lastShown) return;
+      if (current.id === "" || current.id === lastShown) {
+        return;
+      }
       lastShown = current.id;
       if (
         Level.values.indexOf(current.level) <

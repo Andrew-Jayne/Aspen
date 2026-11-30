@@ -63,7 +63,9 @@ class Enum<Members extends EnumMembers> {
   // Public methods
 
   public has(value: unknown): value is Members[keyof Members] {
-    if (typeof value !== "string") return false;
+    if (typeof value !== "string") {
+      return false;
+    }
     return this.#keysByValue.has(value);
   }
 

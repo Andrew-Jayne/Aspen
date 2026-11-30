@@ -20,12 +20,17 @@ interface KeyedViews<ValueType, Item, ItemProps> {
 
 export class Bind {
   // Public static methods
+
+  // @overload
   public static text(leaf: StateLeaf<TextValue>, element: Node): Unbind;
+
+  // @overload
   public static text<ValueType>(
     leaf: StateLeaf<ValueType>,
     element: Node,
     format: (value: ValueType) => string,
   ): Unbind;
+
   public static text<ValueType>(
     leaf: StateLeaf<ValueType>,
     element: Node,
@@ -57,17 +62,26 @@ export class Bind {
     control: ValueControl,
   ): Unbind {
     Bind.requireLeaf(leaf, "value");
-    const kind = leaf.shape.kind;
-    if (kind !== "string" && kind !== "enum" && kind !== "number") {
+    if (
+      leaf.shape.kind !== "string" &&
+      leaf.shape.kind !== "enum" &&
+      leaf.shape.kind !== "number"
+    ) {
       throw new Error(
         `[Aspen] Bind.value() needs a string, number or enum leaf; "${leaf.storageKey}" is ${leaf.shape.describe()}`,
       );
     }
     function parse(raw: string): string | number | null {
-      if (kind !== "number") return raw;
-      if (raw.trim() === "") return null;
+      if (leaf.shape.kind !== "number") {
+        return raw;
+      }
+      if (raw.trim() === "") {
+        return null;
+      }
       const parsed = Number(raw);
-      if (Number.isFinite(parsed) === false) return null;
+      if (Number.isFinite(parsed) === false) {
+        return null;
+      }
       return parsed;
     }
 
@@ -86,7 +100,9 @@ export class Bind {
         return;
       }
       control.removeAttribute("aria-invalid");
-      if (candidate === leaf.value) return;
+      if (candidate === leaf.value) {
+        return;
+      }
       void leaf.update(candidate);
     }
 
@@ -117,7 +133,9 @@ export class Bind {
       checkbox.checked = leaf.value;
     }
     function commitChecked(): void {
-      if (checkbox.checked === leaf.value) return;
+      if (checkbox.checked === leaf.value) {
+        return;
+      }
       void leaf.update(checkbox.checked);
     }
     checkbox.addEventListener("change", commitChecked);

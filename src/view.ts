@@ -126,7 +126,9 @@ class MountedView<Refs extends RefClasses>
   }
 
   public unmount(): void {
-    if (this.isMounted === false) return;
+    if (this.isMounted === false) {
+      return;
+    }
     this.isMounted = false;
     for (const child of [...this.children]) {
       child.unmount();
@@ -170,7 +172,9 @@ class MountedView<Refs extends RefClasses>
 
   public static unmountAllIn(host: ParentNode): void {
     const inHost = MountedView.byHost.get(host);
-    if (inHost === undefined) return;
+    if (inHost === undefined) {
+      return;
+    }
     for (const view of [...inHost]) {
       view.unmount();
     }

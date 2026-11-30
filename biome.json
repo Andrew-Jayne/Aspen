@@ -13,6 +13,9 @@
       "complexity": {
         "noStaticOnlyClass": "off",
         "useLiteralKeys": "off"
+      },
+      "style": {
+        "useBlockStatements": "error"
       }
     }
   },

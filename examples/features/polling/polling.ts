@@ -7,7 +7,9 @@ import type { Point } from "@/types.ts";
 const SAMPLE_INTERVAL_MS = 100;
 
 function sessionVariant(watching: boolean): string {
-  if (watching === true) return "watching";
+  if (watching === true) {
+    return "watching";
+  }
   return "idle";
 }
 

@@ -202,7 +202,9 @@ class Shape<Value, Data = Value, Input = Value> {
       .map((value) => JSON.stringify(value))
       .join(" | ");
     function parseEnum(value: unknown, path: string): Parsed {
-      if (enumeration.has(value) === true) return { ok: true, value };
+      if (enumeration.has(value) === true) {
+        return { ok: true, value };
+      }
       return Shape.mismatch(path, description, value);
     }
     return new Shape<Members[keyof Members]>(
@@ -230,11 +232,17 @@ class Shape<Value, Data = Value, Input = Value> {
       let changed = false;
       for (let index = 0; index < value.length; index++) {
         const parsed = item.parser(value[index], `${path}[${index}]`);
-        if (parsed.ok === false) return parsed;
-        if (parsed.value !== value[index]) changed = true;
+        if (parsed.ok === false) {
+          return parsed;
+        }
+        if (parsed.value !== value[index]) {
+          changed = true;
+        }
         built.push(parsed.value);
       }
-      if (changed === false) return { ok: true, value };
+      if (changed === false) {
+        return { ok: true, value };
+      }
       return { ok: true, value: built };
     }
     let dumpArray = Shape.UNCHANGED;
@@ -255,7 +263,9 @@ class Shape<Value, Data = Value, Input = Value> {
     let plain = true;
     for (const name of names) {
       Shape.requireShape(fields[name], "object");
-      if ((fields[name] as AnyShape).plain === false) plain = false;
+      if ((fields[name] as AnyShape).plain === false) {
+        plain = false;
+      }
     }
     const description = `{ ${names.join(", ")} }`;
     function parseObject(value: unknown, path: string): Parsed {
@@ -283,8 +293,12 @@ class Shape<Value, Data = Value, Input = Value> {
           continue;
         }
         const parsed = field.parser(value[name], fieldPath);
-        if (parsed.ok === false) return parsed;
-        if (parsed.value !== value[name]) changed = true;
+        if (parsed.ok === false) {
+          return parsed;
+        }
+        if (parsed.value !== value[name]) {
+          changed = true;
+        }
         built[name] = parsed.value;
       }
       for (const name of Object.keys(value)) {
@@ -295,7 +309,9 @@ class Shape<Value, Data = Value, Input = Value> {
           };
         }
       }
-      if (changed === false) return { ok: true, value };
+      if (changed === false) {
+        return { ok: true, value };
+      }
       return { ok: true, value: built };
     }
     let dumpObject = Shape.UNCHANGED;
@@ -326,11 +342,17 @@ class Shape<Value, Data = Value, Input = Value> {
       let changed = false;
       for (const name of Object.keys(value)) {
         const parsed = entry.parser(value[name], Shape.join(path, name));
-        if (parsed.ok === false) return parsed;
-        if (parsed.value !== value[name]) changed = true;
+        if (parsed.ok === false) {
+          return parsed;
+        }
+        if (parsed.value !== value[name]) {
+          changed = true;
+        }
         built[name] = parsed.value;
       }
-      if (changed === false) return { ok: true, value };
+      if (changed === false) {
+        return { ok: true, value };
+      }
       return { ok: true, value: built };
     }
     let dumpRecord = Shape.UNCHANGED;
@@ -364,7 +386,9 @@ class Shape<Value, Data = Value, Input = Value> {
     }
     const description = JSON.stringify(literal);
     function parseLiteral(value: unknown, path: string): Parsed {
-      if (value === literal) return { ok: true, value };
+      if (value === literal) {
+        return { ok: true, value };
+      }
       return Shape.mismatch(path, description, value);
     }
     return new Shape<Literal>(
@@ -409,7 +433,9 @@ class Shape<Value, Data = Value, Input = Value> {
         );
       }
       const object = Shape.object(fields) as AnyShape;
-      if (object.plain === false) plain = false;
+      if (object.plain === false) {
+        plain = false;
+      }
       objects.set(name, object);
     }
     const tags = names.map((name) => JSON.stringify(name)).join(" | ");
@@ -433,8 +459,12 @@ class Shape<Value, Data = Value, Input = Value> {
       const rest: Record<string, unknown> = { ...value };
       delete rest[tag];
       const parsed = member.parser(rest, path);
-      if (parsed.ok === false) return parsed;
-      if (parsed.value === rest) return { ok: true, value };
+      if (parsed.ok === false) {
+        return parsed;
+      }
+      if (parsed.value === rest) {
+        return { ok: true, value };
+      }
       return {
         ok: true,
         value: { [tag]: value[tag], ...(parsed.value as object) },
@@ -467,13 +497,17 @@ class Shape<Value, Data = Value, Input = Value> {
   ): Shape<Inner | null, InnerData | null, InnerInput | null> {
     Shape.requireShape(inner, "nullable");
     function parseNullable(value: unknown, path: string): Parsed {
-      if (value === null) return { ok: true, value };
+      if (value === null) {
+        return { ok: true, value };
+      }
       return inner.parser(value, path);
     }
     let dumpNullable = Shape.UNCHANGED;
     if (inner.plain === false) {
       dumpNullable = (value) => {
-        if (value === null) return null;
+        if (value === null) {
+          return null;
+        }
         return inner.dumper(value);
       };
     }
@@ -493,7 +527,9 @@ class Shape<Value, Data = Value, Input = Value> {
       throw new Error("[Aspen] Shape.instance() needs a class, such as File");
     }
     function parseInstance(value: unknown, path: string): Parsed {
-      if (value instanceof type) return { ok: true, value };
+      if (value instanceof type) {
+        return { ok: true, value };
+      }
       return Shape.mismatch(path, type.name, value);
     }
     return new Shape<Instance>(
@@ -524,7 +560,9 @@ class Shape<Value, Data = Value, Input = Value> {
     const fields = Shape.object(model.fields());
     const build = model as unknown as new (data: unknown) => Instance;
     function parseModel(value: unknown, path: string): Parsed {
-      if (value instanceof model) return { ok: true, value };
+      if (value instanceof model) {
+        return { ok: true, value };
+      }
       const parsed = fields.parser(value, path);
       if (parsed.ok === false) {
         if (Shape.isPlainObject(value) === false) {
@@ -558,12 +596,18 @@ class Shape<Value, Data = Value, Input = Value> {
   }
 
   public static sameData(left: unknown, right: unknown): boolean {
-    if (Object.is(left, right) === true) return true;
+    if (Object.is(left, right) === true) {
+      return true;
+    }
     if (Array.isArray(left) === true) {
-      if (Array.isArray(right) === false) return false;
+      if (Array.isArray(right) === false) {
+        return false;
+      }
       const leftItems = left as unknown[];
       const rightItems = right as unknown[];
-      if (leftItems.length !== rightItems.length) return false;
+      if (leftItems.length !== rightItems.length) {
+        return false;
+      }
       for (let index = 0; index < leftItems.length; index++) {
         if (Shape.sameData(leftItems[index], rightItems[index]) === false) {
           return false;
@@ -575,20 +619,32 @@ class Shape<Value, Data = Value, Input = Value> {
       Shape.isPlainObject(left) === false ||
       Shape.isPlainObject(right) === false
     ) {
-      if (typeof left !== "object" || left === null) return false;
-      if (typeof right !== "object" || right === null) return false;
+      if (typeof left !== "object" || left === null) {
+        return false;
+      }
+      if (typeof right !== "object" || right === null) {
+        return false;
+      }
       if (Object.getPrototypeOf(left) !== Object.getPrototypeOf(right)) {
         return false;
       }
       const serialize = (left as Record<string, unknown>)["toJSON"];
-      if (typeof serialize !== "function") return false;
+      if (typeof serialize !== "function") {
+        return false;
+      }
       return Shape.sameData(serialize.call(left), serialize.call(right));
     }
     const names = Object.keys(left);
-    if (names.length !== Object.keys(right).length) return false;
+    if (names.length !== Object.keys(right).length) {
+      return false;
+    }
     for (const name of names) {
-      if (Object.hasOwn(right, name) === false) return false;
-      if (Shape.sameData(left[name], right[name]) === false) return false;
+      if (Object.hasOwn(right, name) === false) {
+        return false;
+      }
+      if (Shape.sameData(left[name], right[name]) === false) {
+        return false;
+      }
     }
     return true;
   }
@@ -596,8 +652,12 @@ class Shape<Value, Data = Value, Input = Value> {
   public static isPlainObject(
     value: unknown,
   ): value is Record<string, unknown> {
-    if (typeof value !== "object") return false;
-    if (value === null) return false;
+    if (typeof value !== "object") {
+      return false;
+    }
+    if (value === null) {
+      return false;
+    }
     return Object.getPrototypeOf(value) === Object.prototype;
   }
 
@@ -605,7 +665,9 @@ class Shape<Value, Data = Value, Input = Value> {
 
   private static typeofParser(expected: "string" | "boolean"): Parser {
     function parseTypeof(value: unknown, path: string): Parsed {
-      if (typeof value === expected) return { ok: true, value };
+      if (typeof value === expected) {
+        return { ok: true, value };
+      }
       return Shape.mismatch(path, expected, value);
     }
     return parseTypeof;
@@ -646,7 +708,9 @@ class Shape<Value, Data = Value, Input = Value> {
   }
 
   private static join(path: string, name: string): string {
-    if (path === "") return name;
+    if (path === "") {
+      return name;
+    }
     return `${path}.${name}`;
   }
 

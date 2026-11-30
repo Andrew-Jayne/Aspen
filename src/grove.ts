@@ -144,8 +144,12 @@ export abstract class StateGrove {
           `[Aspen] Grove field "${name}" holds a built tree. Assign the tree class instead (${name} = ${field.constructor.name}).`,
         );
       }
-      if (typeof field !== "function") continue;
-      if (field.prototype instanceof StateTree === false) continue;
+      if (typeof field !== "function") {
+        continue;
+      }
+      if (field.prototype instanceof StateTree === false) {
+        continue;
+      }
       if (name in StateGrove.prototype === true) {
         throw new Error(
           `[Aspen] Tree name "${name}" collides with a StateGrove method`,
@@ -195,7 +199,9 @@ export abstract class StateGrove {
     if (trees === undefined) {
       const found: StateTree[] = [];
       for (const value of Object.values(grove) as unknown[]) {
-        if (value instanceof StateTree) found.push(value);
+        if (value instanceof StateTree) {
+          found.push(value);
+        }
       }
       StateGrove.treeCache.set(grove, found);
       return found;

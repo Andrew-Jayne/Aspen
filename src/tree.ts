@@ -179,7 +179,9 @@ export abstract class StateTree {
       );
     }
     for (const [namespace, owner] of StateTree.claimed) {
-      if (namespace === tree.namespace && owner === treeClass) continue;
+      if (namespace === tree.namespace && owner === treeClass) {
+        continue;
+      }
       if (
         namespace.startsWith(tree.namespace) === true ||
         tree.namespace.startsWith(namespace) === true
@@ -192,7 +194,9 @@ export abstract class StateTree {
     StateTree.claimed.set(tree.namespace, treeClass);
 
     for (const [name, field] of Object.entries(tree) as [string, unknown][]) {
-      if (field instanceof StateLeaf === false) continue;
+      if (field instanceof StateLeaf === false) {
+        continue;
+      }
       if (name in StateTree.prototype === true) {
         throw new Error(
           `[Aspen] Leaf name "${name}" collides with a StateTree method`,
@@ -228,13 +232,19 @@ export abstract class StateTree {
     const plan: [StateLeaf, unknown][] = [];
     const rejected: string[] = [];
     for (const leaf of StateTree.ownLeavesOf(tree)) {
-      if (Object.hasOwn(data, leaf.storageKey) === false) continue;
-      if (IndexedDBBackend.gateway.hasItem(leaf.storageKey) === false) continue;
+      if (Object.hasOwn(data, leaf.storageKey) === false) {
+        continue;
+      }
+      if (IndexedDBBackend.gateway.hasItem(leaf.storageKey) === false) {
+        continue;
+      }
       const value = leaf.upgrade(data[leaf.storageKey]);
       try {
         leaf.ensure(value);
       } catch (error) {
-        if (error instanceof TypeError === false) throw error;
+        if (error instanceof TypeError === false) {
+          throw error;
+        }
         rejected.push(error.message);
         continue;
       }
@@ -261,7 +271,9 @@ export abstract class StateTree {
     if (leaves === undefined) {
       const found: StateLeaf[] = [];
       for (const value of Object.values(tree) as unknown[]) {
-        if (value instanceof StateLeaf) found.push(value);
+        if (value instanceof StateLeaf) {
+          found.push(value);
+        }
       }
       StateTree.leafCache.set(tree, found);
       return found;

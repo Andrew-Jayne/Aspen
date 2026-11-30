@@ -6,7 +6,9 @@ import type { Profile } from "@/types.ts";
 
 export function profileById(profiles: readonly Profile[], id: string): Profile {
   const found = profiles.find((profile) => profile.id === id);
-  if (found !== undefined) return found;
+  if (found !== undefined) {
+    return found;
+  }
   return profiles[0] as Profile;
 }
 export const ProfileCardView = View.define({
@@ -31,7 +33,9 @@ export const ProfileCardView = View.define({
     function editProfile(change: (profile: Profile) => Profile): Promise<void> {
       return profiles.modify((list) =>
         list.map((profile) => {
-          if (profile.id !== profileId) return profile;
+          if (profile.id !== profileId) {
+            return profile;
+          }
           return change(profile);
         }),
       );

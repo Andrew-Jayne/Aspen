@@ -3,7 +3,9 @@ import GRID_HTML from "@/features/polling/grid.html?raw";
 import type { Point } from "@/types.ts";
 
 function share(coordinate: number, span: number): string {
-  if (span <= 0) return "0%";
+  if (span <= 0) {
+    return "0%";
+  }
   return `${Math.min(100, Math.max(0, (coordinate / span) * 100)).toFixed(2)}%`;
 }
 

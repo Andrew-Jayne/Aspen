@@ -40,9 +40,15 @@ export class Remote {
     const malformedError = new Error(
       `[Aspen] Pull from "${targetUrl}" returned malformed state`,
     );
-    if (typeof data !== "object") throw malformedError;
-    if (data === null) throw malformedError;
-    if (Array.isArray(data) === true) throw malformedError;
+    if (typeof data !== "object") {
+      throw malformedError;
+    }
+    if (data === null) {
+      throw malformedError;
+    }
+    if (Array.isArray(data) === true) {
+      throw malformedError;
+    }
 
     return data as Record<string, unknown>;
   }
