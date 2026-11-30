@@ -38,21 +38,12 @@ export abstract class StateGrove {
     this.persistenceUrl = persistenceUrl;
   }
 
-  /**
-   * Whether writes still reach IndexedDB. False after the database is deleted,
-   * upgraded in another tab or dropped by the browser: the app keeps working
-   * from memory, but nothing more is saved until a reload.
-   */
   public get persisting(): boolean {
     return IndexedDBBackend.gateway.persisting;
   }
 
   // Public methods
 
-  /**
-   * Calls `listener` once if saving stops (see persisting), say to show a
-   * "changes aren't being saved" banner. Returns an unsubscribe function.
-   */
   public onPersistenceLost(this: GroveSelf, listener: () => void): () => void {
     StateGrove.requireGrove(this, "onPersistenceLost");
     return IndexedDBBackend.gateway.onLost(listener);
@@ -82,8 +73,6 @@ export abstract class StateGrove {
     for (const tree of StateGrove.treesOf(this)) {
       tree.ensureImportable(data);
     }
-    // Every tree's writes join one transaction, so the import lands
-    // all-or-nothing across the whole grove.
     const imports: Promise<void>[] = [];
     const trees = StateGrove.treesOf(this);
     await StateLeaf.transaction(function stageGroveImport() {
@@ -94,7 +83,6 @@ export abstract class StateGrove {
     await Promise.all(imports);
   }
 
-  /** Runs `work` as one atomic transaction across every tree; see StateLeaf.transaction(). */
   public transaction(this: GroveSelf, work: () => void): Promise<void> {
     StateGrove.requireGrove(this, "transaction");
     return StateLeaf.transaction(work);
@@ -177,8 +165,6 @@ export abstract class StateGrove {
       }
       plantedClasses.set(field, name);
 
-      // create() claims the tree's namespace before it touches storage, so
-      // trees whose prefixes overlap fail here instead of sweeping each other.
       planted.set(name, await (field as unknown as PlantableTree).create(null));
     }
 

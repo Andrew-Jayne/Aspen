@@ -1,20 +1,3 @@
-/**
- * Builds Aspen's two distributables from src/index.ts:
- *
- *   dist/aspen.min.js  esbuild bundle for plain-JS use
- *   dist/aspen.ts      one self-contained TypeScript file: drop it into a
- *                      project, or use it as the package's types
- *
- * Usage: node scripts/build.ts [js|ts]   (no argument builds both)
- *
- * The single-file TS build works from the TypeScript syntax tree, not from
- * text patterns: it follows the imports from src/index.ts, orders modules so
- * each comes after the modules it uses at runtime, removes import statements
- * and `export` keywords by their exact positions (everything else is copied
- * byte for byte, comments included), and ends with one export list that
- * mirrors index.ts. It fails on anything it can't bundle faithfully, and
- * typechecks its own output before reporting success.
- */
 import { execSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
@@ -30,9 +13,7 @@ interface PublicExport {
 interface SourceModule {
   readonly file: string;
   readonly source: ts.SourceFile;
-  /** Modules this one imports values from: they must come first. */
   readonly runtimeDependencies: readonly string[];
-  /** Every module this one imports from, types included. */
   readonly dependencies: readonly string[];
 }
 
@@ -99,7 +80,6 @@ class AspenBuild {
     return node.moduleSpecifier.text;
   }
 
-  /** index.ts may only re-export; its export list becomes the bundle's. */
   public static readPublicExports(): PublicExport[] {
     const found: PublicExport[] = [];
     for (const statement of AspenBuild.parse(AspenBuild.ENTRY).statements) {
@@ -176,7 +156,6 @@ class AspenBuild {
     return { file, source, runtimeDependencies, dependencies };
   }
 
-  /** Every module reachable from index.ts, each after its runtime dependencies. */
   public static orderModules(roots: readonly string[]): SourceModule[] {
     const modules = new Map<string, SourceModule>();
     const pending = [...roots];
@@ -207,7 +186,6 @@ class AspenBuild {
       placed.add(file);
       ordered.push(modules.get(file) as SourceModule);
     }
-    // Roots first in index.ts order, then anything only reached through types.
     for (const file of [...roots, ...modules.keys()]) {
       place(file);
     }
@@ -234,7 +212,6 @@ class AspenBuild {
     return [];
   }
 
-  /** One shared scope means one owner per name: fail on clashes. */
   public static declaredNames(
     modules: readonly SourceModule[],
   ): Map<string, string> {
@@ -255,7 +232,6 @@ class AspenBuild {
     return owners;
   }
 
-  /** The module's text minus its imports, export lists and export keywords. */
   public static stripModuleSyntax(module: SourceModule): string {
     const { source } = module;
     const edits: TextEdit[] = [];
@@ -298,7 +274,6 @@ class AspenBuild {
     return text.trim();
   }
 
-  /** Compiles the bundle on its own with the project's compiler settings. */
   public static typecheck(file: string): void {
     const config = ts.readConfigFile(
       resolve(AspenBuild.ROOT, "tsconfig.json"),
@@ -314,7 +289,6 @@ class AspenBuild {
         ...ts.parseJsonConfigFileContent(config.config, ts.sys, AspenBuild.ROOT)
           .options,
         noEmit: true,
-        // Browser code: no Node globals in the bundle.
         types: [],
       }),
     );
@@ -332,7 +306,6 @@ class AspenBuild {
     }
   }
 
-  /** Every name index.ts exports must be declared where it says. */
   public static ensureDeclared(
     publicExports: readonly PublicExport[],
     owners: ReadonlyMap<string, string>,

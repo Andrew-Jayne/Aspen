@@ -12,26 +12,14 @@ type AttributeValue = string | number | boolean | null;
 type ValueControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 interface KeyedViews<ValueType, Item, ItemProps> {
-  /** The items to show, picked out of the leaf's value. */
   readonly items: (value: ValueType) => readonly Item[];
-  /** A stable, unique key per item, such as its id. */
   readonly key: (item: Item) => string;
-  /** The view each item mounts. */
   readonly view: View<ItemProps>;
-  /** The props an item's view gets. */
   readonly props: (item: Item) => ItemProps;
 }
 
-/**
- * Thin leaf-to-element bindings. Each binder renders once straight away,
- * re-renders whenever the leaf updates, and returns an unbind function that
- * also works with `using`. Nothing here owns markup: elements come from the
- * page (see Dom) and stay the page's.
- */
 export class Bind {
   // Public static methods
-
-  /** Keeps `element.textContent` showing the leaf. Non-primitive leaves need a `format`. */
   public static text(leaf: StateLeaf<TextValue>, element: Node): Unbind;
   public static text<ValueType>(
     leaf: StateLeaf<ValueType>,
@@ -64,11 +52,6 @@ export class Bind {
     return Bind.subscribe(leaf, renderBoundText, []);
   }
 
-  /**
-   * Two-way binds a text input, textarea or select to a string, number or
-   * enum leaf. Typing updates the leaf whenever the text is a value the leaf
-   * accepts; text it rejects sets aria-invalid and snaps back on change.
-   */
   public static value(
     leaf: StateLeaf<string | number>,
     control: ValueControl,
@@ -91,8 +74,6 @@ export class Bind {
     function renderBoundValue(): void {
       control.removeAttribute("aria-invalid");
       const current = leaf.value;
-      // Leave the text alone when it already means the current value, so
-      // typing "1.50" isn't rewritten to "1.5" mid-edit.
       if (parse(control.value) !== current) {
         control.value = String(current);
       }
@@ -117,7 +98,6 @@ export class Bind {
     ]);
   }
 
-  /** Two-way binds a checkbox to a boolean leaf. */
   public static checked(
     leaf: StateLeaf<boolean>,
     checkbox: HTMLInputElement,
@@ -146,7 +126,6 @@ export class Bind {
     ]);
   }
 
-  /** Toggles `className` on the element: from a boolean leaf, or from `when(value)`. */
   public static toggleClass(
     leaf: StateLeaf<boolean>,
     element: Element,
@@ -181,11 +160,6 @@ export class Bind {
     return Bind.subscribe(leaf, renderBoundClass, []);
   }
 
-  /**
-   * Keeps an attribute in step with the leaf: true/false add or remove it,
-   * null removes it, strings and numbers set it. Covers hidden, disabled,
-   * aria-* and data-*.
-   */
   public static attribute(
     leaf: StateLeaf<AttributeValue>,
     element: Element,
@@ -227,17 +201,6 @@ export class Bind {
     return Bind.subscribe(leaf, renderBoundAttribute, []);
   }
 
-  /**
-   * Rebuilds the container's children from an array leaf, or from `items`
-   * picked out of any leaf. Not keyed: every update replaces every child, so
-   * keep it to lists without focusable or stateful children.
-   */
-  /**
-   * Shows the data-variant child of `container` that matches the leaf: its
-   * value for string and enum leaves, or `pick(value)` for any leaf (null
-   * hides every variant). The alternatives stay in the HTML; see
-   * Dom.showVariant().
-   */
   public static variant(leaf: StateLeaf<string>, container: Element): Unbind;
   public static variant<ValueType>(
     leaf: StateLeaf<ValueType>,
@@ -302,13 +265,6 @@ export class Bind {
     return Bind.subscribe(leaf, renderBoundList, []);
   }
 
-  /**
-   * A keyed list of views: one mounted view per item, matched to items by
-   * key. On every update, items whose key and data are unchanged keep their
-   * view (DOM, focus, listeners and all); changed items remount; removed
-   * ones unmount; new ones mount; and nodes move into the items' order.
-   * The container belongs to the list: don't put anything else in it.
-   */
   public static views<ValueType, Item, ItemProps>(
     leaf: StateLeaf<ValueType>,
     container: Element,
@@ -355,14 +311,11 @@ export class Bind {
           view: keyed.view.mount(container, keyed.props(item)),
         });
       }
-      // Whatever is left wasn't in this update.
       for (const gone of mounted.values()) {
         gone.view.unmount();
       }
       mounted = next;
 
-      // Move nodes into item order, touching only the ones out of place so
-      // focused elements that are already in position stay put.
       let cursor = container.firstChild;
       for (const { view } of next.values()) {
         for (const node of view.nodes) {

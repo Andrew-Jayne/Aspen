@@ -6,15 +6,6 @@ import { Level, type Notification } from "@/types.ts";
 
 type ToastProps = { notification: Notification };
 
-/**
- * One toast per level, each from its own static file: the files differ in
- * markup, label and role, and share this setup. Every file declares the same
- * two refs, so the same code drives all three.
- *
- * A view can unmount itself. Whichever comes first, the dismiss button or
- * the timer, removes it; the other is cleaned up with it. A null lifetime
- * means it stays until dismissed.
- */
 function defineToast(
   html: string,
   lifetimeMs: number | null,

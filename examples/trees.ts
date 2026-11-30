@@ -7,10 +7,6 @@ import {
   Theme,
 } from "@/types.ts";
 
-// Each tree owns one area of the app. A grove needs every tree's namespace to
-// be distinct and not a prefix of another's, so they share "demo." but end in
-// different segments.
-
 export class SettingsTree extends StateTree {
   namespace = "demo.settings:";
 
@@ -34,7 +30,6 @@ export class ActivityTree extends StateTree {
 
   sessionCount = StateLeaf.number({ persistent: false, default: 0 });
 
-  // The quietest notification level that still gets a toast.
   minLevel = StateLeaf.enum(Level, { default: Level.INFO });
 
   notification = StateLeaf.object(NotificationShape, {
@@ -42,7 +37,6 @@ export class ActivityTree extends StateTree {
     default: { id: "", message: "", level: Level.INFO },
   });
 
-  // Ephemeral: where the polling session last saw the cursor.
   cursor = StateLeaf.object(PointShape, {
     persistent: false,
     default: { left: 0, top: 0 },
@@ -64,7 +58,6 @@ export class UserTree extends StateTree {
 
   nickname = StateLeaf.string({ default: "Klaus" });
 
-  // Every user, stored as plain data and rebuilt into Profile models on read.
   profiles = StateLeaf.array(Shape.model(Profile), {
     default: [
       new Profile({ id: "klaus", name: "Klaus", bio: "", tags: [] }),
@@ -73,6 +66,5 @@ export class UserTree extends StateTree {
     ],
   });
 
-  // Ephemeral, so each tab can have a different user open.
   activeId = StateLeaf.string({ persistent: false, default: "klaus" });
 }

@@ -17,12 +17,6 @@ interface StateLeafOptions<ValueType> {
   allowed?: readonly NoInfer<ValueType>[] | null;
   aliases?: readonly string[] | null;
   onUpdate?: readonly (() => void)[] | null;
-  /**
-   * Rescues a stored or imported value that no longer fits the shape (a
-   * renamed field, a changed type): gets the old value, returns a new one.
-   * The value it gets is frozen, so build a fresh one. If the result still
-   * doesn't fit, the leaf resets to its default.
-   */
   migrate?: ((old: unknown) => unknown) | null;
 }
 
@@ -30,12 +24,9 @@ type LeafShape<ValueType> = Shape<ValueType, unknown, unknown>;
 
 class StateLeaf<ValueType = unknown> {
   private static readonly UNREVIVED: unique symbol = Symbol("unrevived");
-  // An open StateLeaf.transaction(): leaves to notify when it ends, and the
-  // ephemeral values it replaced, for rollback.
   private static transactionOpen = false;
   private static readonly changedInTransaction = new Set<StateLeaf>();
   private static readonly ephemeralBefore = new Map<StateLeaf, unknown>();
-
   public readonly shape: LeafShape<ValueType>;
   private readonly persistent: boolean;
   private readonly default: ValueType;
@@ -45,15 +36,10 @@ class StateLeaf<ValueType = unknown> {
   private readonly onUpdate: readonly (() => void)[] | null;
   private readonly migrate: ((old: unknown) => unknown) | null;
   private binding: Binding | null;
-  // Listeners added with listen(), keyed by sync wave and kept in ascending
-  // wave order so notify() can walk the map front to back.
   private dynamicCallbacks: Map<number, (() => void)[]> = new Map<
     number,
     (() => void)[]
   >();
-  // Storage holds plain data. For shapes with models, the instances rebuilt
-  // from it are cached against the stored copy they came from, so reads
-  // return the same instance until the next write.
   private revivedFrom: unknown = StateLeaf.UNREVIVED;
   private revived: unknown = null;
 
@@ -116,13 +102,6 @@ class StateLeaf<ValueType = unknown> {
     return this.bound().storageKey;
   }
 
-  /**
-   * Values come back frozen. Persistent ones are shared by every reader, and
-   * models are rebuilt from storage once per write. Ephemeral values are the
-   * reference last passed to update() (frozen in place when they're plain
-   * data, and with plain data for a model field built into its model), so
-   * they can hold things storage can't clone (promises, files).
-   */
   public get value(): ValueType {
     const binding = this.bound();
 
@@ -224,7 +203,6 @@ class StateLeaf<ValueType = unknown> {
     };
 
     if (this.persistent === true) {
-      // Another tab wrote this key: take the value if it fits, then render.
       IndexedDBBackend.gateway.watch(namespace + name, {
         accepts: (value) => this.accepts(value),
         changed: () => this.notify(),
@@ -233,8 +211,6 @@ class StateLeaf<ValueType = unknown> {
 
     if (this.persistent === false) {
       let seeded: unknown = this.default;
-      // Models are frozen and class instances can't be cloned, so only
-      // plain data gets a private copy.
       if (
         this.shape.plain === true &&
         typeof seeded === "object" &&
@@ -252,8 +228,6 @@ class StateLeaf<ValueType = unknown> {
 
     const parsed = this.ensure(value);
 
-    // Writing the same data again would only re-render; skip it. Call
-    // notify() to re-render on purpose.
     let current: unknown = binding.ephemeralStore.get(binding.name);
     if (this.persistent === true) {
       current = IndexedDBBackend.gateway.getItem(binding.storageKey);
@@ -290,15 +264,6 @@ class StateLeaf<ValueType = unknown> {
     );
   }
 
-  /**
-   * An atomic read-modify-write: `change` gets the current value and returns
-   * the next one. The leaf shows the result at once; when the write commits,
-   * `change` runs again inside the IndexedDB transaction on whatever is
-   * stored then (another tab may have written first), and that result is
-   * what lands. Two tabs each adding one to a counter both count.
-   *
-   * `change` must be pure and synchronous: it can run more than once.
-   */
   public modify(
     this: StateLeaf<ValueType>,
     change: (current: ValueType) => ValueType,
@@ -322,7 +287,6 @@ class StateLeaf<ValueType = unknown> {
         this.ensure(change(this.shape.ensure(stored, binding.name))),
       );
     };
-    // Arguments run left to right: the value before, then the write.
     return this.afterWrite(
       storage.getItem(binding.storageKey),
       storage.modifyItem(
@@ -414,18 +378,12 @@ class StateLeaf<ValueType = unknown> {
     }
   }
 
-  /** Whether update() would take this value (plain data for a model field counts). */
   public accepts(this: StateLeaf<ValueType>, value: unknown): boolean {
     StateLeaf.requireLeaf(this, "accepts");
     if (this.shape.accepts(value) === false) return false;
     return this.disallowed(value) === null;
   }
 
-  /**
-   * The value, passed through the leaf's migrate() when it doesn't fit as it
-   * is. Returns it unchanged when it already fits, when there's no migrate,
-   * or when migrate throws (which is logged).
-   */
   public upgrade(this: StateLeaf<ValueType>, value: unknown): unknown {
     StateLeaf.requireLeaf(this, "upgrade");
     if (this.migrate === null) return value;
@@ -441,11 +399,6 @@ class StateLeaf<ValueType = unknown> {
     }
   }
 
-  /**
-   * Returns the value as this leaf holds it (plain data for a model field
-   * built into its model), or throws a TypeError naming the bad field or the
-   * disallowed value. A value that doesn't fit is a bug, so it throws.
-   */
   public ensure(this: StateLeaf<ValueType>, value: unknown): ValueType {
     StateLeaf.requireLeaf(this, "ensure");
     const parsed = this.shape.ensure(value, this.bound().name);
@@ -498,7 +451,6 @@ class StateLeaf<ValueType = unknown> {
         );
         console.info(`[Aspen] Migrated stored value for "${binding.name}"`);
       } else {
-        // Logged in full, so the old value can still be recovered.
         console.warn(
           `[Aspen] Stored value for "${binding.name}" no longer fits its shape; resetting to default. The discarded value:`,
           stored,
@@ -561,10 +513,6 @@ class StateLeaf<ValueType = unknown> {
     return new StateLeaf(shape, options);
   }
 
-  /**
-   * A leaf holding a model instance. Storage keeps its dump(); reads rebuild
-   * it, so the leaf always hands out a real, frozen instance.
-   */
   public static model<Instance, Fields extends ShapeFields>(
     model: ShapeableModel<Instance, Fields>,
     options: StateLeafOptions<Instance>,
@@ -572,15 +520,6 @@ class StateLeaf<ValueType = unknown> {
     return new StateLeaf(Shape.model(model), options);
   }
 
-  /**
-   * Runs `work` as one transaction. Every update() and modify() inside it
-   * commits in a single IndexedDB transaction, listeners run once at the
-   * end, and if `work` throws, nothing is written, every leaf it touched
-   * goes back to its earlier value, and the error is rethrown.
-   *
-   * `work` must be synchronous. A transaction started inside another joins
-   * it. Resolves once the writes commit.
-   */
   public static transaction(work: () => void): Promise<void> {
     if (typeof work !== "function") {
       throw new Error("[Aspen] transaction() needs a function");
@@ -606,14 +545,12 @@ class StateLeaf<ValueType = unknown> {
     try {
       return storage.commitTransaction();
     } finally {
-      // Listeners run after the transaction is closed, so they can write.
       for (const leaf of StateLeaf.endTransaction().changed) {
         leaf.notify();
       }
     }
   }
 
-  /** A leaf of any shape: Shape.nullable(...), Shape.record(...), Shape.instance(...). */
   public static shaped<ValueType>(
     shape: LeafShape<ValueType>,
     options: StateLeafOptions<ValueType>,
@@ -623,7 +560,6 @@ class StateLeaf<ValueType = unknown> {
 
   // Private methods
 
-  /** Notifies now, or when the open transaction ends. */
   private changed(this: StateLeaf<ValueType>): void {
     if (StateLeaf.transactionOpen === true) {
       StateLeaf.changedInTransaction.add(this);
@@ -632,12 +568,6 @@ class StateLeaf<ValueType = unknown> {
     this.notify();
   }
 
-  /**
-   * Bookkeeping after a persistent write is staged: remembers the instance
-   * for reads, notifies if the cached data changed, and once the write lands
-   * mirrors the committed value, so a failed or rolled-back write can't
-   * leave first paint showing a value the store never kept.
-   */
   private afterWrite(
     this: StateLeaf<ValueType>,
     before: unknown,
@@ -661,7 +591,6 @@ class StateLeaf<ValueType = unknown> {
     });
   }
 
-  /** Why a value that fits the shape is still outside `allowed`; null if it isn't. */
   private disallowed(
     this: StateLeaf<ValueType>,
     value: unknown,
@@ -684,7 +613,6 @@ class StateLeaf<ValueType = unknown> {
 
   // Private static methods
 
-  /** Closes the transaction and hands back what it touched. */
   private static endTransaction(): {
     readonly changed: StateLeaf[];
     readonly replaced: [StateLeaf, unknown][];

@@ -2,15 +2,7 @@ type ElementClass<Found extends Element> = abstract new (
   ...args: never[]
 ) => Found;
 
-/**
- * Get it from the DOM or throw. Every lookup names the element type it
- * expects and fails loudly, with the selector, when the markup drifts, so
- * callers get a typed element instead of a nullable one.
- */
 export class Dom {
-  // Public static methods
-
-  /** The element with this id, checked to be `type`. Searches `document` when `root` is null. */
   public static getById<Found extends Element>(
     id: string,
     type: ElementClass<Found>,
@@ -86,7 +78,6 @@ export class Dom {
     return Dom.getById(id, HTMLTemplateElement, root);
   }
 
-  /** The first match for `selector`, checked to be `type`. */
   public static query<Found extends Element>(
     selector: string,
     type: ElementClass<Found>,
@@ -99,7 +90,6 @@ export class Dom {
     return Dom.expect(scope.querySelector(selector), type, selector);
   }
 
-  /** Every match for `selector`, each checked to be `type`. No match gives an empty list. */
   public static queryAll<Found extends Element>(
     selector: string,
     type: ElementClass<Found>,
@@ -118,7 +108,6 @@ export class Dom {
     return found;
   }
 
-  /** The nearest ancestor of `from` (or `from` itself) matching `selector`. */
   public static closest<Found extends Element>(
     from: Element,
     selector: string,
@@ -131,12 +120,6 @@ export class Dom {
     );
   }
 
-  /**
-   * Shows the one child of `container` marked data-variant="<variant>" and
-   * hides its other data-variant children; null hides them all. Lets markup
-   * hold every fixed alternative (labels, status messages) while code only
-   * picks one. Throws if no child has that variant.
-   */
   public static showVariant(container: Element, variant: string | null): void {
     const options = container.querySelectorAll(":scope > [data-variant]");
     if (options.length === 0) {
@@ -157,7 +140,6 @@ export class Dom {
     }
   }
 
-  /** A data-* value that must be present: getData(el, "userId") reads data-user-id. */
   public static getData(
     element: HTMLElement | SVGElement,
     key: string,
@@ -171,10 +153,6 @@ export class Dom {
     return value;
   }
 
-  /**
-   * A fresh copy of a <template>'s single top-level element, checked to be
-   * `type`. Whitespace around the element is fine; a second element is not.
-   */
   public static cloneTemplate<Found extends Element>(
     id: string,
     type: ElementClass<Found>,

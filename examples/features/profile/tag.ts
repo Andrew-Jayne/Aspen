@@ -1,8 +1,6 @@
 import { View } from "aspen";
 import TAG_HTML from "@/features/profile/tag.html?raw";
 
-// One item of a keyed list. The "mounted at" stamp shows which tags were
-// kept across an update (same stamp) and which were built fresh.
 export const TagView = View.define({
   html: TAG_HTML,
   refs: {

@@ -28,8 +28,6 @@ export const ProfileView = View.define({
       }),
     );
 
-    // One card at a time: picking another user replaces it, which unmounts
-    // the old card and everything it bound.
     function showActiveUser(): void {
       const profile = profileById(profiles.value, activeId.value);
       ProfileCardView.replace(view.refs.card, {
@@ -49,7 +47,6 @@ export const ProfileView = View.define({
         tags: [],
       });
       openedNew = created.id;
-      // One transaction: the user is added and opened together.
       await grove.transaction(() => {
         void profiles.update([...profiles.value, created]);
         void activeId.update(created.id);

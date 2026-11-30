@@ -5,8 +5,6 @@ export function formatMoney(value: number): string {
   return `$${value.toFixed(2)}`;
 }
 
-// One view, mounted once per account. Refs are scoped to each instance, so
-// the two copies never collide the way two copies of an id would.
 export const BalanceView = View.define({
   html: BALANCE_HTML,
   refs: { label: HTMLSpanElement, amount: HTMLElement },

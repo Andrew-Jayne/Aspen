@@ -35,13 +35,10 @@ export const NotificationsView = View.define({
     view.on(view.refs.sendWarn, "click", () => send(Level.WARN));
     view.on(view.refs.sendError, "click", () => send(Level.ERROR));
 
-    // bootstrap() re-runs listeners with the current value; only a new id
-    // gets a toast. The level picks which view (and so which file) mounts.
     function showToast(): void {
       const current = notification.value;
       if (current.id === "" || current.id === lastShown) return;
       lastShown = current.id;
-      // Enum members keep their declared order: info < warn < error.
       if (
         Level.values.indexOf(current.level) <
         Level.values.indexOf(minLevel.value)

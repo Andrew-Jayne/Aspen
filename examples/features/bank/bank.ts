@@ -20,7 +20,6 @@ export const BankView = View.define({
     const { checking, savings } = grove.bank;
     const { status } = view.refs;
 
-    // Child views unmount with this one.
     view.mount(BalanceView, view.refs.balances, {
       label: "Checking",
       balance: checking,
@@ -39,10 +38,6 @@ export const BankView = View.define({
 
       try {
         Dom.showVariant(status, "saving");
-        // Both writes commit in one IndexedDB transaction, and listeners run
-        // once at the end. The check comes after both writes on purpose:
-        // throwing undoes them, so the overdrawn balance is never shown or
-        // stored.
         await grove.transaction(() => {
           void checking.update(checking.value - amount);
           void savings.update(savings.value + amount);

@@ -16,15 +16,12 @@ type ShapeKind =
 
 type AnyShape = Shape<unknown, unknown, unknown>;
 
-/** The runtime value a shape produces (model fields are model instances). */
 type ShapeValue<Described> =
   Described extends Shape<infer Value, unknown, unknown> ? Value : never;
 
-/** The plain data a shape dumps to (model fields are plain objects). */
 type ShapeData<Described> =
   Described extends Shape<unknown, infer Data, unknown> ? Data : never;
 
-/** What a shape accepts to build a value (model fields take either form). */
 type ShapeInput<Described> =
   Described extends Shape<unknown, unknown, infer Input> ? Input : never;
 
@@ -44,7 +41,6 @@ type FieldInputs<Fields extends ShapeFields> = {
 
 type UnionMembers = Readonly<Record<string, ShapeFields>>;
 
-/** One member of a tagged union: its tag, then its own fields. */
 type UnionMember<
   Tag extends string,
   Name,
@@ -72,7 +68,6 @@ type UnionOf<
 
 type InstanceClass<Instance> = abstract new (...args: never[]) => Instance;
 
-/** The parts of a Model class a shape needs; see Model.of(). */
 interface ShapeableModel<Instance, Fields extends ShapeFields> {
   new (data: never): Instance;
   fields(): Fields;
@@ -82,30 +77,16 @@ type Parsed =
   | { readonly ok: true; readonly value: unknown }
   | { readonly ok: false; readonly problem: string };
 
-/** Checks a value and builds its runtime form, or explains the first problem. */
 type Parser = (value: unknown, path: string) => Parsed;
 
-/** Turns a runtime value back into plain data. */
 type Dumper = (value: unknown) => unknown;
 
-/**
- * A runtime description of a value's type. TypeScript types vanish at
- * runtime; a shape keeps them, so stored, imported and updated values can be
- * checked field by field instead of trusted.
- *
- * Shapes made only of data (strings, arrays, objects...) pass values through
- * untouched. Shapes containing models build model instances from plain data
- * on the way in (ensure) and turn them back into plain data on the way out
- * (dump), the way pydantic's Model(**data) and model_dump() do.
- */
 class Shape<Value, Data = Value, Input = Value> {
   public readonly kind: ShapeKind;
-  /** True when values are plain, cloneable data that pass through untouched. */
   public readonly plain: boolean;
   private readonly description: string;
   private readonly parser: Parser;
   private readonly dumper: Dumper;
-  // Filled in for this field when an object is missing it; see withDefault().
   private readonly fallback: { readonly value: unknown } | null;
 
   private static readonly UNCHANGED: Dumper = (value) => value;
@@ -130,7 +111,6 @@ class Shape<Value, Data = Value, Input = Value> {
 
   // Public methods
 
-  /** Whether ensure() would succeed. */
   public accepts(
     this: Shape<Value, Data, Input>,
     value: unknown,
@@ -139,11 +119,6 @@ class Shape<Value, Data = Value, Input = Value> {
     return this.parser(value, "").ok === true;
   }
 
-  /**
-   * Returns the value as this shape's runtime type, or throws a TypeError
-   * naming the bad field. Model fields given as plain data come back as
-   * model instances; everything else comes back as the same reference.
-   */
   public ensure(
     this: Shape<Value, Data, Input>,
     value: unknown,
@@ -157,14 +132,6 @@ class Shape<Value, Data = Value, Input = Value> {
     return parsed.value as Value;
   }
 
-  /**
-   * This shape, with a value to use when an object is missing the field.
-   * It's how a field gets added without wiping stored data: values saved
-   * before the field existed load with the default filled in. Constructors
-   * still take every field.
-   *
-   *   Shape.object({ name: Shape.string(), nickname: Shape.string().withDefault("") })
-   */
   public withDefault(
     this: Shape<Value, Data, Input>,
     value: Value,
@@ -180,7 +147,6 @@ class Shape<Value, Data = Value, Input = Value> {
     );
   }
 
-  /** Plain data for storage or JSON: every model inside becomes its dump(). */
   public dump(this: Shape<Value, Data, Input>, value: Value): Data {
     Shape.requireShape(this, "dump");
     return this.dumper(value) as Data;
@@ -203,7 +169,6 @@ class Shape<Value, Data = Value, Input = Value> {
     );
   }
 
-  /** Finite numbers only: NaN and Infinity can't survive a JSON export. */
   public static number(): Shape<number> {
     function parseNumber(value: unknown, path: string): Parsed {
       if (typeof value === "number" && Number.isFinite(value) === true) {
@@ -283,11 +248,6 @@ class Shape<Value, Data = Value, Input = Value> {
     >("array", description, item.plain, parseArray, dumpArray);
   }
 
-  /**
-   * An exact plain object: every listed field must be present and fit its
-   * shape, and any field not listed is rejected, so typos and stale stored
-   * fields surface instead of riding along.
-   */
   public static object<Fields extends ShapeFields>(
     fields: Fields,
   ): Shape<FieldValues<Fields>, FieldData<Fields>, FieldInputs<Fields>> {
@@ -314,7 +274,6 @@ class Shape<Value, Data = Value, Input = Value> {
               problem: `"${fieldPath}": expected ${field.description}, but the field is missing`,
             };
           }
-          // Each object gets its own copy of a plain default.
           let filled = field.fallback.value;
           if (field.plain === true) {
             filled = structuredClone(filled);
@@ -350,7 +309,6 @@ class Shape<Value, Data = Value, Input = Value> {
     >("object", description, plain, parseObject, dumpObject);
   }
 
-  /** A plain object used as a map: any string keys, every value one shape. */
   public static record<Entry, EntryData, EntryInput>(
     entry: Shape<Entry, EntryData, EntryInput>,
   ): Shape<
@@ -392,7 +350,6 @@ class Shape<Value, Data = Value, Input = Value> {
     >("record", description, entry.plain, parseRecord, dumpRecord);
   }
 
-  /** Exactly this one value: Shape.literal("draft"). */
   public static literal<const Literal extends string | number | boolean>(
     literal: Literal,
   ): Shape<Literal> {
@@ -419,18 +376,6 @@ class Shape<Value, Data = Value, Input = Value> {
     );
   }
 
-  /**
-   * A tagged union of exact objects: the `tag` field names the member, and
-   * each member lists only its own fields (the union owns the tag).
-   *
-   *   Shape.union("type", {
-   *     text: { text: Shape.string() },
-   *     image: { url: Shape.string(), alt: Shape.string() },
-   *   })
-   *   // { type: "text"; text: string } | { type: "image"; url: string; alt: string }
-   *
-   * The tag picks the member to check, so errors name the right one.
-   */
   public static union<
     const Tag extends string,
     const Members extends UnionMembers,
@@ -485,7 +430,6 @@ class Shape<Value, Data = Value, Input = Value> {
       if (typeof value[tag] !== "string" || member === undefined) {
         return Shape.mismatch(tagPath, tags, value[tag]);
       }
-      // The member checks everything but the tag, which the union owns.
       const rest: Record<string, unknown> = { ...value };
       delete rest[tag];
       const parsed = member.parser(rest, path);
@@ -542,10 +486,6 @@ class Shape<Value, Data = Value, Input = Value> {
     );
   }
 
-  /**
-   * Anything built by a class (File, Blob, Date). Persistent leaves can hold
-   * only what structuredClone keeps; for your own classes, use a Model.
-   */
   public static instance<Instance>(
     type: InstanceClass<Instance>,
   ): Shape<Instance> {
@@ -565,10 +505,6 @@ class Shape<Value, Data = Value, Input = Value> {
     );
   }
 
-  /**
-   * A model instance (see Model.of). Accepts an instance as-is, or plain data,
-   * which it checks field by field and builds into an instance.
-   */
   public static model<Instance, Fields extends ShapeFields>(
     model: ShapeableModel<Instance, Fields>,
   ): Shape<Instance, FieldData<Fields>, Instance | FieldInputs<Fields>> {
@@ -610,7 +546,6 @@ class Shape<Value, Data = Value, Input = Value> {
     return shape;
   }
 
-  /** Plain data for each field of a model or object, dumping nested models. */
   public static dumpFields(
     fields: ShapeFields,
     value: unknown,
@@ -622,11 +557,6 @@ class Shape<Value, Data = Value, Input = Value> {
     return dumped;
   }
 
-  /**
-   * Whether two values hold the same data: arrays and plain objects compare
-   * field by field; instances of one class that serialize themselves
-   * (models, Dates) compare by their toJSON(); anything else by identity.
-   */
   public static sameData(left: unknown, right: unknown): boolean {
     if (Object.is(left, right) === true) return true;
     if (Array.isArray(left) === true) {
@@ -663,7 +593,6 @@ class Shape<Value, Data = Value, Input = Value> {
     return true;
   }
 
-  /** A plain `{}` object: not null, an array, a class instance or null-prototype. */
   public static isPlainObject(
     value: unknown,
   ): value is Record<string, unknown> {

@@ -1,14 +1,10 @@
 import { Shape } from "./shape.ts";
 
-/** A leaf's say over its key when the stored value changes under it. */
 interface RemoteWatcher {
-  /** Whether a value another tab wrote fits this leaf. */
   accepts(value: unknown): boolean;
-  /** The cached value changed without this leaf writing it: re-render. */
   changed(): void;
 }
 
-/** Recomputes a modify() from the value stored when its transaction runs; throws if the result doesn't fit. */
 type Recompute = (stored: unknown) => unknown;
 
 type BufferedWrite =
@@ -35,7 +31,6 @@ interface CachedEntry {
   readonly value: unknown;
 }
 
-/** A synchronous transaction in progress: where its writes start, and what they replaced. */
 interface OpenTransaction {
   readonly bufferStart: number;
   readonly cacheBefore: Map<string, CachedEntry>;
@@ -74,42 +69,22 @@ class RequestSettler<Result> {
   }
 }
 
-/**
- * The one IndexedDB connection, run like a small SQL store:
- *
- * - Reads come from an in-memory cache, synchronously.
- * - Writes update the cache at once, then wait in a buffer. Everything
- *   written within BATCH_WINDOW_MS commits together in one IndexedDB
- *   transaction, so it lands all-or-nothing.
- * - If a batch fails, every key in it goes back to its last committed value
- *   and its leaves re-render.
- * - modifyItem() recomputes inside the transaction from the stored value, so
- *   a read-modify-write can't lose another tab's write.
- * - After a commit the tab announces the keys; other tabs re-read them.
- */
 export class IndexedDBBackend {
   private readonly database: IDBDatabase;
   private readonly cache: Map<string, unknown>;
-  // The last value each key is known to hold in IndexedDB, for rollback.
   private readonly committed: Map<string, unknown>;
   private readonly channel: BroadcastChannel | null;
   private readonly watchers: Map<string, RemoteWatcher[]> = new Map();
-  // Writes staged or in flight per key. While a key has any, this tab's
-  // value is newer than what IndexedDB holds.
   private readonly pendingWrites: Map<string, number> = new Map();
   private buffer: BufferedWrite[] = [];
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private openTransaction: OpenTransaction | null = null;
-  // Set when the database is deleted, upgraded elsewhere or dropped by the
-  // browser. From then on the tab runs from memory and saves nothing.
   private connectionLost = false;
   private readonly lostListeners = new Set<() => void>();
   private tail: Promise<void>;
   private readonly flushSoon = (): void => {
     this.flushBuffer();
   };
-
-  /** How long writes gather before committing as one transaction. */
   private static readonly BATCH_WINDOW_MS = 5;
   private static readonly OBJECT_STORE_NAME = "aspen-kv";
   private static readonly DATABASE_NAME = "aspen";
@@ -128,16 +103,12 @@ export class IndexedDBBackend {
       channel.onmessage = this.refreshFromOtherTab.bind(this);
     }
     this.channel = channel;
-    // Deleting the database (DevTools, "clear site data") or opening a newer
-    // version elsewhere asks this connection to close; "close" fires if the
-    // browser drops it on its own.
     database.onversionchange = () => {
       this.markConnectionLost();
     };
     database.onclose = () => {
       this.markConnectionLost();
     };
-    // A closing or backgrounded tab may never fire the batch timer.
     if (typeof window !== "undefined") {
       window.addEventListener("pagehide", this.flushSoon);
       document.addEventListener("visibilitychange", this.flushSoon);
@@ -151,7 +122,6 @@ export class IndexedDBBackend {
     return this.cache.size;
   }
 
-  /** The one open backend. Every read and write in Aspen goes through it. */
   public static get gateway(): IndexedDBBackend {
     if (IndexedDBBackend.instance === null) {
       throw new Error(
@@ -163,13 +133,11 @@ export class IndexedDBBackend {
 
   // Public methods
 
-  /** False once the connection is lost: writes then stay in memory only. */
   public get persisting(): boolean {
     IndexedDBBackend.requireBackend(this, "persisting");
     return this.connectionLost === false;
   }
 
-  /** Calls `listener` once if the connection is lost; returns an unsubscribe. */
   public onLost(this: IndexedDBBackend, listener: () => void): () => void {
     IndexedDBBackend.requireBackend(this, "onLost");
     if (typeof listener !== "function") {
@@ -186,7 +154,6 @@ export class IndexedDBBackend {
     return this.cache.get(key);
   }
 
-  /** The value IndexedDB is known to hold, ignoring writes not yet committed. */
   public getCommitted(this: IndexedDBBackend, key: string): unknown {
     IndexedDBBackend.requireBackend(this, "getCommitted");
     return this.committed.get(key);
@@ -197,7 +164,6 @@ export class IndexedDBBackend {
     return this.cache.has(key);
   }
 
-  /** Caches the value now; resolves once its batch commits. */
   public setItem(
     this: IndexedDBBackend,
     key: string,
@@ -226,12 +192,6 @@ export class IndexedDBBackend {
     });
   }
 
-  /**
-   * An atomic read-modify-write. The cache takes `optimistic` now; when the
-   * batch commits, `recompute` runs on the stored value inside the same
-   * IndexedDB transaction and its result is what lands. If that differs
-   * from `optimistic` (another tab wrote first), the cache follows it.
-   */
   public modifyItem(
     this: IndexedDBBackend,
     key: string,
@@ -258,10 +218,6 @@ export class IndexedDBBackend {
     return null;
   }
 
-  /**
-   * Lets a leaf vet values other tabs write to its key and hear about any
-   * change it didn't make (another tab's write, a rolled-back batch).
-   */
   public watch(
     this: IndexedDBBackend,
     key: string,
@@ -276,7 +232,6 @@ export class IndexedDBBackend {
     }
   }
 
-  /** Starts collecting writes for a synchronous transaction; see StateLeaf.transaction(). */
   public beginTransaction(this: IndexedDBBackend): void {
     IndexedDBBackend.requireBackend(this, "beginTransaction");
     if (this.openTransaction !== null) {
@@ -288,7 +243,6 @@ export class IndexedDBBackend {
     };
   }
 
-  /** Ends the transaction; resolves once all of its writes commit. */
   public commitTransaction(this: IndexedDBBackend): Promise<void> {
     IndexedDBBackend.requireBackend(this, "commitTransaction");
     const writes = this.buffer.slice(this.requireOpenTransaction().bufferStart);
@@ -304,7 +258,6 @@ export class IndexedDBBackend {
     );
   }
 
-  /** Drops the transaction's writes and puts the cache back as it was. */
   public rollbackTransaction(this: IndexedDBBackend): void {
     IndexedDBBackend.requireBackend(this, "rollbackTransaction");
     const open = this.requireOpenTransaction();
@@ -324,7 +277,6 @@ export class IndexedDBBackend {
     }
   }
 
-  /** Commits buffered writes now instead of at the end of the batch window. */
   public flush(this: IndexedDBBackend): Promise<void> {
     IndexedDBBackend.requireBackend(this, "flush");
     this.flushBuffer();
@@ -363,10 +315,6 @@ export class IndexedDBBackend {
     return IndexedDBBackend.connection;
   }
 
-  /**
-   * Cached values are shared with every reader, so they are frozen all the way
-   * down. Leaves hand them out without copying; a write replaces the whole value.
-   */
   public static freeze<Value>(value: Value): Value {
     if (typeof value !== "object" || value === null) return value;
     if (Object.isFrozen(value) === true) return value;
@@ -380,12 +328,9 @@ export class IndexedDBBackend {
   // Private methods
 
   private stage(this: IndexedDBBackend, write: BufferedWrite): Promise<void> {
-    // Failures are logged and rolled back in flushBuffer(); a caller that
-    // doesn't await a write shouldn't also get an unhandled rejection.
     write.done.promise.catch(() => undefined);
     this.buffer.push(write);
     this.countPending(write.key, 1);
-    // A synchronous transaction's writes stay together; its commit schedules them.
     if (this.flushTimer === null && this.openTransaction === null) {
       this.flushTimer = setTimeout(
         this.flushSoon,
@@ -428,7 +373,6 @@ export class IndexedDBBackend {
     }
   }
 
-  /** Puts a key back to its committed value unless a newer write is pending; true if that changed the cache. */
   private restoreCommitted(this: IndexedDBBackend, key: string): boolean {
     if (this.pendingWrites.has(key) === true) return false;
     if (Shape.sameData(this.cache.get(key), this.committed.get(key)) === true) {
@@ -475,7 +419,6 @@ export class IndexedDBBackend {
             "readwrite",
           );
         } catch (error) {
-          // The connection closed without telling us first.
           if (
             error instanceof DOMException &&
             error.name === "InvalidStateError"
@@ -493,11 +436,7 @@ export class IndexedDBBackend {
         );
         const recomputed = new Map<BufferedWrite, unknown>();
         const refused = new Map<BufferedWrite, unknown>();
-        // What each modify read: the truth in IndexedDB at that moment.
         const seen = new Map<BufferedWrite, CachedEntry>();
-
-        // Requests run in the order they're issued, and a modify has to read
-        // before it writes, so writes after it wait for its read.
         let index = 0;
         const issueNext = (): void => {
           while (index < batch.length) {
@@ -535,14 +474,13 @@ export class IndexedDBBackend {
           for (const write of batch) {
             this.countPending(write.key, -1);
             if (write.kind === "put") {
+              // WHY THE FUCK IS THIS NOT A SWITCH WITH AN ENUM
               this.committed.set(write.key, write.value);
               write.done.resolve();
             } else if (write.kind === "delete") {
               this.committed.delete(write.key);
               write.done.resolve();
             } else if (refused.has(write) === true) {
-              // Nothing landed for this one: drop its optimistic value and
-              // take what the transaction found stored.
               const found = seen.get(write);
               if (found !== undefined && found.present === true) {
                 this.committed.set(write.key, found.value);
@@ -554,7 +492,6 @@ export class IndexedDBBackend {
             } else {
               const landed = recomputed.get(write);
               this.committed.set(write.key, landed);
-              // Another tab got there first: show what actually landed.
               if (
                 this.pendingWrites.has(write.key) === false &&
                 Shape.sameData(this.cache.get(write.key), landed) === false
@@ -584,7 +521,6 @@ export class IndexedDBBackend {
     });
   }
 
-  /** A failed batch: every key goes back to its committed value and re-renders. */
   private rollBack(
     this: IndexedDBBackend,
     batch: readonly BufferedWrite[],
@@ -608,11 +544,6 @@ export class IndexedDBBackend {
     this.notifyWatchers(changed);
   }
 
-  /**
-   * With no connection left, a batch has nowhere to go: its values stay in
-   * the cache (the page keeps showing them) and its writes resolve, so code
-   * awaiting them carries on. Nothing is saved.
-   */
   private keepInMemory(
     this: IndexedDBBackend,
     batch: readonly BufferedWrite[],
@@ -651,7 +582,6 @@ export class IndexedDBBackend {
     if (typeof key !== "string") return;
     if (this.connectionLost === true) return;
 
-    // Queued behind this tab's committing batches, so the read sees them.
     this.tail = this.tail
       .then(async () => {
         if (this.connectionLost === true) return;
@@ -688,7 +618,6 @@ export class IndexedDBBackend {
           }
         }
         this.committed.set(key, value);
-        // A write from this tab is still on its way and lands after this one.
         if (this.pendingWrites.has(key) === true) return;
         if (Shape.sameData(value, this.cache.get(key)) === true) return;
         this.cache.set(key, value);

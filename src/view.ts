@@ -2,41 +2,30 @@ import type { ElementClass } from "./dom.ts";
 import type { StateLeaf } from "./leaf.ts";
 import { Shape } from "./shape.ts";
 
-/** Ref names to the element class each must be: { save: HTMLButtonElement }. */
 type RefClasses = Readonly<Record<string, ElementClass<Element>>>;
 
-/** The elements a mounted view found for its refs, typed by their classes. */
 type ViewRefs<Refs extends RefClasses> = {
   readonly [Name in keyof Refs]: InstanceType<Refs[Name]>;
 };
 
-/** A view in the page. Unmounting undoes everything its setup registered. */
 interface ViewInstance extends Disposable {
-  /** The top-level nodes this view inserted. */
   readonly nodes: readonly ChildNode[];
   readonly mounted: boolean;
   unmount(): void;
 }
 
-/** What setup gets: this instance's refs, plus registrations that end at unmount. */
 interface ViewContext<Refs extends RefClasses> {
   readonly refs: ViewRefs<Refs>;
-  /** Aborts at unmount: pass it to fetch() or anything else that takes one. */
   readonly signal: AbortSignal;
-  /** Keeps an unbind function (from Bind.*) until unmount. */
   bind(unbind: () => void): void;
-  /** addEventListener, removed at unmount. */
   on<Type extends keyof HTMLElementEventMap>(
     target: EventTarget,
     type: Type,
     handler: (event: HTMLElementEventMap[Type]) => void,
   ): void;
   on(target: EventTarget, type: string, handler: (event: Event) => void): void;
-  /** leaf.listen(render), unlistened at unmount. */
   listen(leaf: StateLeaf<unknown>, render: () => void): void;
-  /** Unmounts this view from inside it, such as a toast's dismiss button. */
   unmount(): void;
-  /** Mounts a child view that unmounts with this one. */
   mount(view: View<void>, host: ParentNode): ViewInstance;
   mount<ChildProps>(
     view: View<ChildProps>,
@@ -46,13 +35,9 @@ interface ViewContext<Refs extends RefClasses> {
 }
 
 interface ViewDefinition<Refs extends RefClasses, Props> {
-  /** Used in error messages; defaults to a description of the first element. */
   readonly name?: string | null;
-  /** Static HTML, usually a file imported with ?raw. Parsed once. */
   readonly html: string;
-  /** Every data-ref in the HTML, with the element class it must be. */
   readonly refs: Refs;
-  /** Wires behaviour to the refs. Omit it for a purely static view. */
   readonly setup?: ((view: ViewContext<Refs>, props: Props) => void) | null;
 }
 
@@ -68,7 +53,6 @@ class MountedView<Refs extends RefClasses>
   private parent: MountedView<RefClasses> | null = null;
   private isMounted = true;
 
-  // Hosts to the views mounted in them, so replace() can unmount them first.
   private static readonly byHost = new WeakMap<
     ParentNode,
     Set<MountedView<RefClasses>>
@@ -149,7 +133,6 @@ class MountedView<Refs extends RefClasses>
     }
     this.controller.abort();
 
-    // Run every cleanup even if one throws; report the first failure after.
     let failed = false;
     let failure: unknown = null;
     for (const cleanup of this.cleanups.splice(0).reverse()) {
@@ -204,30 +187,6 @@ class MountedView<Refs extends RefClasses>
   }
 }
 
-/**
- * Static HTML from a file, plus the TS that brings it to life.
- *
- *   import CARD from "./card.html?raw";
- *
- *   export const Card = View.define({
- *     html: CARD,
- *     refs: { name: HTMLElement, save: HTMLButtonElement },
- *     setup(view, props: { profile: StateLeaf<Profile> }) {
- *       view.bind(Bind.text(props.profile, view.refs.name, (p) => p.name));
- *       view.on(view.refs.save, "click", save);
- *     },
- *   });
- *
- *   const card = Card.mount(host, { profile });  // or Card.replace(host, ...)
- *   card.unmount();                              // or `using card = ...`
- *
- * The HTML says what is there; setup says what it does. Elements are found
- * by data-ref, scoped to each instance, so a view can be mounted any number
- * of times. Every ref is checked when the view is defined: a missing,
- * duplicated, undeclared or wrongly typed ref throws at import, not on the
- * first click. Dynamic content goes through Bind and textContent, never
- * through HTML strings.
- */
 class View<Props = void> {
   public readonly name: string;
   private readonly template: HTMLTemplateElement;
@@ -251,7 +210,6 @@ class View<Props = void> {
 
   // Public methods
 
-  /** Appends a fresh copy to `host` and runs setup on it. */
   public mount(
     this: View<Props>,
     host: ParentNode,
@@ -271,7 +229,6 @@ class View<Props = void> {
     const refs: Record<string, Element> = {};
     for (const element of fragment.querySelectorAll("[data-ref]")) {
       const refName = element.getAttribute("data-ref") as string;
-      // define() already checked built-ins; custom elements upgrade on import.
       const type = this.refClasses[refName] as ElementClass<Element>;
       if (element instanceof type === false) {
         throw new Error(
@@ -298,7 +255,6 @@ class View<Props = void> {
     return instance;
   }
 
-  /** Unmounts the views mounted in `host`, clears it, then mounts this one. */
   public replace(
     this: View<Props>,
     host: ParentNode,
@@ -379,7 +335,6 @@ class View<Props = void> {
       }
       found.add(refName);
       const type = definition.refs[refName] as ElementClass<Element>;
-      // Custom elements aren't upgraded inside a template; mount() checks them.
       if (
         element instanceof type === false &&
         (typeof customElements === "undefined" ||

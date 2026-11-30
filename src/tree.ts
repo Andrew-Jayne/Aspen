@@ -13,9 +13,6 @@ export abstract class StateTree {
   private readonly ephemeralStore: Map<string, unknown> = new Map();
 
   private static creating = false;
-  // Namespace -> the tree class that claimed it on this page. A tree removes
-  // orphans under its own prefix, so two trees whose prefixes contain each
-  // other would delete each other's leaves.
   private static readonly claimed = new Map<string, TreeClass>();
   private static readonly leafCache = new WeakMap<object, StateLeaf[]>();
   private static readonly RESERVED_FIELDS: ReadonlySet<string> = new Set([
@@ -34,21 +31,12 @@ export abstract class StateTree {
     this.persistenceUrl = persistenceUrl;
   }
 
-  /**
-   * Whether writes still reach IndexedDB. False after the database is deleted,
-   * upgraded in another tab or dropped by the browser: the app keeps working
-   * from memory, but nothing more is saved until a reload.
-   */
   public get persisting(): boolean {
     return IndexedDBBackend.gateway.persisting;
   }
 
   // Public methods
 
-  /**
-   * Calls `listener` once if saving stops (see persisting), say to show a
-   * "changes aren't being saved" banner. Returns an unsubscribe function.
-   */
   public onPersistenceLost(this: TreeSelf, listener: () => void): () => void {
     StateTree.requireTree(this, "onPersistenceLost");
     return IndexedDBBackend.gateway.onLost(listener);
@@ -118,8 +106,6 @@ export abstract class StateTree {
     }
     return out;
   }
-
-  /** Throws if importPersistent(data) would reject any value; writes nothing. */
   public ensureImportable(this: TreeSelf, data: Record<string, unknown>): void {
     StateTree.requireTree(this, "ensureImportable");
     StateTree.planImport(this, data);
@@ -131,7 +117,6 @@ export abstract class StateTree {
   ): Promise<void> {
     StateTree.requireTree(this, "importPersistent");
     const plan = StateTree.planImport(this, data);
-    // One transaction: the import lands all-or-nothing and renders once.
     await StateLeaf.transaction(function stageImport() {
       for (const [leaf, value] of plan) {
         void leaf.update(value);
@@ -139,7 +124,6 @@ export abstract class StateTree {
     });
   }
 
-  /** Runs `work` as one atomic transaction; see StateLeaf.transaction(). */
   public transaction(this: TreeSelf, work: () => void): Promise<void> {
     StateTree.requireTree(this, "transaction");
     return StateLeaf.transaction(work);
@@ -188,8 +172,6 @@ export abstract class StateTree {
       StateTree.creating = false;
     }
 
-    // Claim the namespace before touching storage: a tree removes orphans
-    // under its own prefix, so overlapping prefixes would delete each other.
     const treeClass = tree.constructor as TreeClass;
     if (tree.namespace === "") {
       throw new Error(
@@ -239,10 +221,6 @@ export abstract class StateTree {
 
   // Private static methods
 
-  /**
-   * Pairs every importable entry with its leaf, checking every value first so
-   * a bad entry rejects the whole import before anything is written.
-   */
   private static planImport(
     tree: TreeSelf,
     data: Record<string, unknown>,
@@ -252,9 +230,7 @@ export abstract class StateTree {
     for (const leaf of StateTree.ownLeavesOf(tree)) {
       if (Object.hasOwn(data, leaf.storageKey) === false) continue;
       if (IndexedDBBackend.gateway.hasItem(leaf.storageKey) === false) continue;
-      // Old backups go through migrate() like old stored values do.
       const value = leaf.upgrade(data[leaf.storageKey]);
-      // Collect every bad field, so one import attempt reports them all.
       try {
         leaf.ensure(value);
       } catch (error) {

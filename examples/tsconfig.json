@@ -1,9 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    // Browser-only project: no Node globals
     "types": ["vite/client"],
-    // Mirrors the "@/" alias in vite.config.ts
     "paths": { "@/*": ["./*"] }
   },
   "include": ["**/*.ts"],

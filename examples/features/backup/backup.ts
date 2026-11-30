@@ -14,7 +14,6 @@ export const BackupView = View.define({
   setup(view) {
     const { status, data } = view.refs;
 
-    // One call covers every tree in the grove.
     view.on(view.refs.exportButton, "click", () => {
       data.value = JSON.stringify(grove.exportPersistent(), null, 2);
       Dom.showVariant(status, "exported");
@@ -36,10 +35,6 @@ export const BackupView = View.define({
         Dom.showVariant(status, "notObject");
         return;
       }
-
-      // Every value is checked against its leaf's shape before anything is
-      // written, and the import commits as one transaction. The reason
-      // names the field, so it's the one message that has to come from code.
       try {
         await grove.importPersistent(parsed as Record<string, unknown>);
       } catch (error) {

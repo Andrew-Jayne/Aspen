@@ -7,20 +7,7 @@ type EnumValue<Enumeration> =
 
 type EnumKey<Members extends EnumMembers> = keyof Members & string;
 
-/**
- * A frozen set of named string values that checks itself at runtime, so a
- * stored, imported or user-supplied string can be proven to be one of them.
- *
- *   const Theme = Enum.define({ LIGHT: "light", DARK: "dark" });
- *   type Theme = EnumValue<typeof Theme>;
- *
- * Members are the only enumerable properties (Object.values(Theme) lists the
- * values). Keys must be UPPER_SNAKE_CASE so they never collide with the
- * lowercase helpers, which are bound and safe to pass by reference:
- * values.filter(Theme.has).
- */
 class Enum<Members extends EnumMembers> {
-  // ES private fields stay out of Object.keys / Object.values.
   readonly #keys: readonly EnumKey<Members>[];
   readonly #values: readonly Members[keyof Members][];
   readonly #keysByValue: ReadonlyMap<string, EnumKey<Members>>;
@@ -80,7 +67,6 @@ class Enum<Members extends EnumMembers> {
     return this.#keysByValue.has(value);
   }
 
-  /** Returns the value typed as a member, or throws a TypeError naming it. */
   public ensure(value: unknown, name: string): Members[keyof Members] {
     return this.#shape.ensure(value, name);
   }
@@ -91,7 +77,6 @@ class Enum<Members extends EnumMembers> {
     ) as EnumKey<Members>;
   }
 
-  /** The member after this one in declaration order, wrapping to the first. */
   public next(value: Members[keyof Members]): Members[keyof Members] {
     return this.#values[
       (this.#values.indexOf(this.ensure(value, "next() value")) + 1) %

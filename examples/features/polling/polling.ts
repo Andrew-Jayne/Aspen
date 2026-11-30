@@ -27,7 +27,6 @@ export const PollingView = View.define({
     const { toggle, status, samples, renders } = view.refs;
     let stop: (() => void) | null = null;
 
-    // The labels and messages live in polling.html; code only picks one.
     view.bind(Bind.variant(watching, toggle, sessionVariant));
 
     view.on(toggle, "click", async () => {
@@ -46,8 +45,6 @@ export const PollingView = View.define({
         renders.textContent = String(renderCount);
       }
 
-      // pointermove fires far more often than we sample; it only records
-      // where the cursor is. The interval is the poll.
       const session = new AbortController();
       window.addEventListener(
         "pointermove",
@@ -62,11 +59,8 @@ export const PollingView = View.define({
       const timer = setInterval(() => {
         sampleCount += 1;
         samples.textContent = String(sampleCount);
-        // Same data as the cursor already holds? update() writes nothing
-        // and listeners don't run.
         void cursor.update(latest);
       }, SAMPLE_INTERVAL_MS);
-      // Ending the session stops the pointer listener and the poll together.
       session.signal.addEventListener("abort", () => clearInterval(timer), {
         once: true,
       });
@@ -75,14 +69,10 @@ export const PollingView = View.define({
       Dom.showVariant(status, "watching");
 
       {
-        // Both live exactly as long as this block: when the session ends,
-        // `using` unlistens the counter and unmounts the grid, which unbinds
-        // everything the grid bound.
         using _renders = cursor.listen(countRender);
         using _grid = view.mount(GridView, view.refs.stage, { cursor });
         await new Promise<void>((resolve) => {
           stop = resolve;
-          // Unmounting the view ends the session too.
           view.signal.addEventListener("abort", () => resolve(), {
             once: true,
           });
