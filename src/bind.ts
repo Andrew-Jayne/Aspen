@@ -1,6 +1,6 @@
 import { Dom } from "./dom.ts";
 import { StateLeaf } from "./leaf.ts";
-import { Shape } from "./shape.ts";
+import { Shape, ShapeKind } from "./shape.ts";
 import type { View, ViewInstance } from "./view.ts";
 
 type Unbind = (() => void) & Disposable;
@@ -62,17 +62,18 @@ export class Bind {
     control: ValueControl,
   ): Unbind {
     Bind.requireLeaf(leaf, "value");
-    if (
-      leaf.shape.kind !== "string" &&
-      leaf.shape.kind !== "enum" &&
-      leaf.shape.kind !== "number"
-    ) {
-      throw new Error(
-        `[Aspen] Bind.value() needs a string, number or enum leaf; "${leaf.storageKey}" is ${leaf.shape.describe()}`,
-      );
+    switch (leaf.shape.kind) {
+      case ShapeKind.String:
+      case ShapeKind.Enum:
+      case ShapeKind.Number:
+        break;
+      default:
+        throw new Error(
+          `[Aspen] Bind.value() needs a string, number or enum leaf; "${leaf.storageKey}" is ${leaf.shape.describe()}`,
+        );
     }
     function parse(raw: string): string | number | null {
-      if (leaf.shape.kind !== "number") {
+      if (leaf.shape.kind !== ShapeKind.Number) {
         return raw;
       }
       if (raw.trim() === "") {
@@ -119,7 +120,7 @@ export class Bind {
     checkbox: HTMLInputElement,
   ): Unbind {
     Bind.requireLeaf(leaf, "checked");
-    if (leaf.shape.kind !== "boolean") {
+    if (leaf.shape.kind !== ShapeKind.Boolean) {
       throw new Error(
         `[Aspen] Bind.checked() needs a boolean leaf; "${leaf.storageKey}" is ${leaf.shape.describe()}`,
       );
@@ -162,7 +163,7 @@ export class Bind {
     when: ((value: ValueType) => boolean) | null = null,
   ): Unbind {
     Bind.requireLeaf(leaf, "toggleClass");
-    if (when === null && leaf.shape.kind !== "boolean") {
+    if (when === null && leaf.shape.kind !== ShapeKind.Boolean) {
       throw new Error(
         `[Aspen] Bind.toggleClass() on "${leaf.storageKey}" needs a when(value) function for a ${leaf.shape.describe()} leaf`,
       );

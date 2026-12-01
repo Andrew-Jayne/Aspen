@@ -1,18 +1,19 @@
 import type { Enum, EnumMembers } from "./enum.ts";
 
-type ShapeKind =
-  | "string"
-  | "number"
-  | "boolean"
-  | "enum"
-  | "array"
-  | "object"
-  | "record"
-  | "nullable"
-  | "instance"
-  | "model"
-  | "union"
-  | "literal";
+enum ShapeKind {
+  String = "string",
+  Number = "number",
+  Boolean = "boolean",
+  Enum = "enum",
+  Array = "array",
+  Object = "object",
+  Record = "record",
+  Nullable = "nullable",
+  Instance = "instance",
+  Model = "model",
+  Union = "union",
+  Literal = "literal",
+}
 
 type AnyShape = Shape<unknown, unknown, unknown>;
 
@@ -161,7 +162,7 @@ class Shape<Value, Data = Value, Input = Value> {
 
   public static string(): Shape<string> {
     return new Shape<string>(
-      "string",
+      ShapeKind.String,
       "string",
       true,
       Shape.typeofParser("string"),
@@ -177,7 +178,7 @@ class Shape<Value, Data = Value, Input = Value> {
       return Shape.mismatch(path, "finite number", value);
     }
     return new Shape<number>(
-      "number",
+      ShapeKind.Number,
       "number",
       true,
       parseNumber,
@@ -187,7 +188,7 @@ class Shape<Value, Data = Value, Input = Value> {
 
   public static boolean(): Shape<boolean> {
     return new Shape<boolean>(
-      "boolean",
+      ShapeKind.Boolean,
       "boolean",
       true,
       Shape.typeofParser("boolean"),
@@ -208,7 +209,7 @@ class Shape<Value, Data = Value, Input = Value> {
       return Shape.mismatch(path, description, value);
     }
     return new Shape<Members[keyof Members]>(
-      "enum",
+      ShapeKind.Enum,
       description,
       true,
       parseEnum,
@@ -253,7 +254,7 @@ class Shape<Value, Data = Value, Input = Value> {
       readonly Item[],
       readonly ItemData[],
       readonly ItemInput[]
-    >("array", description, item.plain, parseArray, dumpArray);
+    >(ShapeKind.Array, description, item.plain, parseArray, dumpArray);
   }
 
   public static object<Fields extends ShapeFields>(
@@ -322,7 +323,7 @@ class Shape<Value, Data = Value, Input = Value> {
       FieldValues<Fields>,
       FieldData<Fields>,
       FieldInputs<Fields>
-    >("object", description, plain, parseObject, dumpObject);
+    >(ShapeKind.Object, description, plain, parseObject, dumpObject);
   }
 
   public static record<Entry, EntryData, EntryInput>(
@@ -369,7 +370,7 @@ class Shape<Value, Data = Value, Input = Value> {
       Readonly<Record<string, Entry>>,
       Readonly<Record<string, EntryData>>,
       Readonly<Record<string, EntryInput>>
-    >("record", description, entry.plain, parseRecord, dumpRecord);
+    >(ShapeKind.Record, description, entry.plain, parseRecord, dumpRecord);
   }
 
   public static literal<const Literal extends string | number | boolean>(
@@ -392,7 +393,7 @@ class Shape<Value, Data = Value, Input = Value> {
       return Shape.mismatch(path, description, value);
     }
     return new Shape<Literal>(
-      "literal",
+      ShapeKind.Literal,
       description,
       true,
       parseLiteral,
@@ -489,7 +490,7 @@ class Shape<Value, Data = Value, Input = Value> {
       UnionOf<Tag, Members, "value">,
       UnionOf<Tag, Members, "data">,
       UnionOf<Tag, Members, "input">
-    >("union", description, plain, parseUnion, dumpUnion);
+    >(ShapeKind.Union, description, plain, parseUnion, dumpUnion);
   }
 
   public static nullable<Inner, InnerData, InnerInput>(
@@ -512,7 +513,7 @@ class Shape<Value, Data = Value, Input = Value> {
       };
     }
     return new Shape<Inner | null, InnerData | null, InnerInput | null>(
-      "nullable",
+      ShapeKind.Nullable,
       `${inner.description} | null`,
       inner.plain,
       parseNullable,
@@ -533,7 +534,7 @@ class Shape<Value, Data = Value, Input = Value> {
       return Shape.mismatch(path, type.name, value);
     }
     return new Shape<Instance>(
-      "instance",
+      ShapeKind.Instance,
       type.name,
       false,
       parseInstance,
@@ -579,7 +580,7 @@ class Shape<Value, Data = Value, Input = Value> {
       Instance,
       FieldData<Fields>,
       Instance | FieldInputs<Fields>
-    >("model", model.name, false, parseModel, dumpModel);
+    >(ShapeKind.Model, model.name, false, parseModel, dumpModel);
     Shape.modelShapes.set(model, shape);
     return shape;
   }
@@ -743,7 +744,6 @@ export type {
   ShapeData,
   ShapeFields,
   ShapeInput,
-  ShapeKind,
   ShapeValue,
 };
-export { Shape };
+export { Shape, ShapeKind };

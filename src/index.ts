@@ -7,8 +7,8 @@ export type { StateLeafOptions } from "./leaf.ts";
 export { StateLeaf } from "./leaf.ts";
 export type { ModelClass, ModelInstance } from "./model.ts";
 export { Model } from "./model.ts";
-export type { ShapeData, ShapeInput, ShapeKind, ShapeValue } from "./shape.ts";
-export { Shape } from "./shape.ts";
+export type { ShapeData, ShapeInput, ShapeValue } from "./shape.ts";
+export { Shape, ShapeKind } from "./shape.ts";
 export { StateTree } from "./tree.ts";
 export type {
   ViewContext,

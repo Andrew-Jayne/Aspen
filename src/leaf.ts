@@ -1,6 +1,6 @@
 import type { Enum, EnumMembers } from "./enum.ts";
 import type { ShapeableModel, ShapeFields } from "./shape.ts";
-import { Shape } from "./shape.ts";
+import { Shape, ShapeKind } from "./shape.ts";
 import { IndexedDBBackend } from "./storage.ts";
 
 interface Binding {
@@ -303,7 +303,7 @@ class StateLeaf<ValueType = unknown> {
 
   public toggle(this: StateLeaf<boolean>): Promise<void> {
     StateLeaf.requireLeaf(this, "toggle");
-    if (this.shape.kind !== "boolean") {
+    if (this.shape.kind !== ShapeKind.Boolean) {
       throw new Error(
         `[Aspen] toggle() on "${this.storageKey}" requires a boolean leaf, got ${this.shape.describe()}`,
       );
@@ -524,7 +524,7 @@ class StateLeaf<ValueType = unknown> {
     shape: LeafShape<ValueType>,
     options: StateLeafOptions<ValueType>,
   ): StateLeaf<ValueType> {
-    if (shape instanceof Shape === false || shape.kind !== "object") {
+    if (shape instanceof Shape === false || shape.kind !== ShapeKind.Object) {
       throw new Error(
         "[Aspen] StateLeaf.object() needs a Shape.object({ ... }). Use StateLeaf.shaped() for other shapes.",
       );
