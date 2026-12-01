@@ -1,10 +1,11 @@
+import { StateLeaf } from "./leaf.ts";
 import { Remote } from "./remote.ts";
 import { IndexedDBBackend } from "./storage.ts";
 import { StateTree } from "./tree.ts";
 
 type GroveSelf = Pick<StateGrove, keyof StateGrove>;
 
-interface TreeClass {
+interface PlantableTree {
   create(persistenceUrl: string | null): Promise<Readonly<StateTree>>;
 }
 
@@ -37,7 +38,16 @@ export abstract class StateGrove {
     this.persistenceUrl = persistenceUrl;
   }
 
+  public get persisting(): boolean {
+    return IndexedDBBackend.gateway.persisting;
+  }
+
   // Public methods
+
+  public onPersistenceLost(this: GroveSelf, listener: () => void): () => void {
+    StateGrove.requireGrove(this, "onPersistenceLost");
+    return IndexedDBBackend.gateway.onLost(listener);
+  }
 
   public bootstrap(this: GroveSelf): void {
     StateGrove.requireGrove(this, "bootstrap");
@@ -61,13 +71,21 @@ export abstract class StateGrove {
   ): Promise<void> {
     StateGrove.requireGrove(this, "importPersistent");
     for (const tree of StateGrove.treesOf(this)) {
-      tree.checkImport(data);
+      tree.ensureImportable(data);
     }
     const imports: Promise<void>[] = [];
-    for (const tree of StateGrove.treesOf(this)) {
-      imports.push(tree.importPersistent(data));
-    }
+    const trees = StateGrove.treesOf(this);
+    await StateLeaf.transaction(function stageGroveImport() {
+      for (const tree of trees) {
+        imports.push(tree.importPersistent(data));
+      }
+    });
     await Promise.all(imports);
+  }
+
+  public transaction(this: GroveSelf, work: () => void): Promise<void> {
+    StateGrove.requireGrove(this, "transaction");
+    return StateLeaf.transaction(work);
   }
 
   public async pushPersistent(
@@ -126,8 +144,12 @@ export abstract class StateGrove {
           `[Aspen] Grove field "${name}" holds a built tree. Assign the tree class instead (${name} = ${field.constructor.name}).`,
         );
       }
-      if (typeof field !== "function") continue;
-      if (field.prototype instanceof StateTree === false) continue;
+      if (typeof field !== "function") {
+        continue;
+      }
+      if (field.prototype instanceof StateTree === false) {
+        continue;
+      }
       if (name in StateGrove.prototype === true) {
         throw new Error(
           `[Aspen] Tree name "${name}" collides with a StateGrove method`,
@@ -147,9 +169,7 @@ export abstract class StateGrove {
       }
       plantedClasses.set(field, name);
 
-      // create() claims the tree's namespace before it touches storage, so
-      // trees whose prefixes overlap fail here instead of sweeping each other.
-      planted.set(name, await (field as unknown as TreeClass).create(null));
+      planted.set(name, await (field as unknown as PlantableTree).create(null));
     }
 
     for (const [name, tree] of planted) {
@@ -179,7 +199,9 @@ export abstract class StateGrove {
     if (trees === undefined) {
       const found: StateTree[] = [];
       for (const value of Object.values(grove) as unknown[]) {
-        if (value instanceof StateTree) found.push(value);
+        if (value instanceof StateTree) {
+          found.push(value);
+        }
       }
       StateGrove.treeCache.set(grove, found);
       return found;

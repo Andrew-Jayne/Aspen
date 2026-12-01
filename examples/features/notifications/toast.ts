@@ -1,0 +1,37 @@
+import { View } from "aspen";
+import ERROR_HTML from "@/features/notifications/toast-error.html?raw";
+import INFO_HTML from "@/features/notifications/toast-info.html?raw";
+import WARN_HTML from "@/features/notifications/toast-warn.html?raw";
+import { Level, type Notification } from "@/types.ts";
+
+type ToastProps = { notification: Notification };
+
+function defineToast(
+  html: string,
+  lifetimeMs: number | null,
+): View<ToastProps> {
+  return View.define({
+    html,
+    refs: { message: HTMLSpanElement, dismiss: HTMLButtonElement },
+    setup(view, props: ToastProps) {
+      view.refs.message.textContent = props.notification.message;
+      view.on(view.refs.dismiss, "click", () => {
+        view.unmount();
+      });
+      if (lifetimeMs !== null) {
+        const timer = setTimeout(() => {
+          view.unmount();
+        }, lifetimeMs);
+        view.bind(() => {
+          clearTimeout(timer);
+        });
+      }
+    },
+  });
+}
+
+export const TOAST_VIEWS: Readonly<Record<Level, View<ToastProps>>> = {
+  [Level.INFO]: defineToast(INFO_HTML, 4000),
+  [Level.WARN]: defineToast(WARN_HTML, 7000),
+  [Level.ERROR]: defineToast(ERROR_HTML, null),
+};

@@ -11,65 +11,12 @@
     <script type="module" src="./demo.ts"></script>
   </head>
   <body>
-    <h1>Aspen Demo</h1>
-    <p>Theme is applied from <code>localStorage</code> before the first <code>await</code> via <code>bootMirror</code>.</p>
-    <p>State lives in three trees (<code>settings</code>, <code>activity</code>, <code>user</code>) planted in one <code>StateGrove</code>.</p>
-
-    <section>
-      <h2>Theme (bootMirror)</h2>
-      <button type="button" id="theme-btn">Dark mode</button>
-    </section>
-
-    <section>
-      <h2>Counters — persistent vs session</h2>
-      <p>The persistent counter survives a page reload. The session counter resets.</p>
-      <div class="row">
-        <button type="button" id="persist-btn">+1 persistent</button>
-        <span>Count: <strong id="persist-count">0</strong></span>
-      </div>
-      <div class="row" style="margin-top:.5rem">
-        <button type="button" id="session-btn">+1 session</button>
-        <span>Count: <strong id="session-count">0</strong></span>
-      </div>
-    </section>
-
-    <section>
-      <h2>Profile (nested Object)</h2>
-      <p>Name: <strong id="profile-name"></strong></p>
-      <p id="profile-bio"></p>
-      <ul id="profile-tags"></ul>
-      <label>Name <input type="text" id="name-input" /></label>
-      <label>Bio <textarea id="bio-input"></textarea></label>
-      <label>Tags (comma-separated) <input type="text" id="tag-input" /></label>
-      <button type="button" id="profile-save">Save profile</button>
-    </section>
-
-    <section>
-      <h2>Notifications (dynamic listen)</h2>
-      <p>A toast mounts via a <code>listen()</code> registered after tree creation.</p>
-      <button type="button" id="notify-btn">Send notification</button>
-    </section>
-
-    <section>
-      <h2>Polling session (using statement)</h2>
-      <p>While the session runs, a listener is held open via <code>using</code> and disposed when the session ends.</p>
-      <div class="row">
-        <button type="button" id="poll-btn">Start polling</button>
-        <span id="poll-status">Idle.</span>
-      </div>
-    </section>
-
-    <section>
-      <h2>Backup (grove-wide export / import)</h2>
-      <p>One <code>exportPersistent()</code> on the grove gathers every tree's persistent leaves. Edit the JSON and import it back; each tree takes the keys under its own namespace.</p>
-      <div class="row">
-        <button type="button" id="backup-export">Export</button>
-        <button type="button" id="backup-import">Import</button>
-        <span id="backup-status"></span>
-      </div>
-      <textarea id="backup-data" spellcheck="false"></textarea>
-    </section>
-
-    <div id="toast-zone"></div>
+    <header>
+      <h1>Aspen Demo</h1>
+      <p>State lives in four trees (<code>settings</code>, <code>activity</code>, <code>user</code>, <code>bank</code>) planted in one <code>StateGrove</code>. Every section below is a <code>View</code>: static markup from its own <code>.html</code> file, brought to life by a setup function.</p>
+      <p class="hint"><strong>Open this page in a second tab.</strong> Every persistent value (theme, counters, profile, balances) syncs between tabs as soon as it commits.</p>
+      <div id="notices"></div>
+    </header>
+    <main id="app"></main>
   </body>
 </html>

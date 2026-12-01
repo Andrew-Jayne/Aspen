@@ -1,0 +1,30 @@
+<section>
+  <h2>Polling session (cursor watch)</h2>
+  <p>
+    Start a session and move your mouse. The cursor is sampled every 100ms
+    into an ephemeral leaf, and a <code>GridView</code> mounted for the
+    session plots it. A sample equal to the last one writes and renders
+    nothing: hold still and <em>Renders</em> stops while <em>Samples</em>
+    keeps counting. The grid and the render listener are both held with
+    <code>using</code>, so ending the session unmounts and disposes them.
+  </p>
+  <div class="row">
+    <button type="button" data-ref="toggle">
+      <span data-variant="idle">Start session</span>
+      <span data-variant="watching" hidden>Stop session</span>
+    </button>
+    <span data-ref="status">
+      <span data-variant="idle">Idle.</span>
+      <span data-variant="watching" hidden>Watching. Move your mouse, then hold still.</span>
+      <span data-variant="stopped" hidden>
+        Stopped: <strong data-ref="stoppedSamples"></strong> samples,
+        <strong data-ref="stoppedRenders"></strong> renders. Grid disposed.
+      </span>
+    </span>
+  </div>
+  <div class="row">
+    <span>Samples: <strong data-ref="samples">0</strong></span>
+    <span>Renders: <strong data-ref="renders">0</strong></span>
+  </div>
+  <div class="xy-stage" data-ref="stage"></div>
+</section>

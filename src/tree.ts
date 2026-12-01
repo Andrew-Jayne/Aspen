@@ -13,9 +13,6 @@ export abstract class StateTree {
   private readonly ephemeralStore: Map<string, unknown> = new Map();
 
   private static creating = false;
-  // Namespace -> the tree class that claimed it on this page. A tree removes
-  // orphans under its own prefix, so two trees whose prefixes contain each
-  // other would delete each other's leaves.
   private static readonly claimed = new Map<string, TreeClass>();
   private static readonly leafCache = new WeakMap<object, StateLeaf[]>();
   private static readonly RESERVED_FIELDS: ReadonlySet<string> = new Set([
@@ -34,7 +31,16 @@ export abstract class StateTree {
     this.persistenceUrl = persistenceUrl;
   }
 
+  public get persisting(): boolean {
+    return IndexedDBBackend.gateway.persisting;
+  }
+
   // Public methods
+
+  public onPersistenceLost(this: TreeSelf, listener: () => void): () => void {
+    StateTree.requireTree(this, "onPersistenceLost");
+    return IndexedDBBackend.gateway.onLost(listener);
+  }
 
   public bootstrap(this: TreeSelf): void {
     StateTree.requireTree(this, "bootstrap");
@@ -100,10 +106,8 @@ export abstract class StateTree {
     }
     return out;
   }
-
-  /** Throws if importPersistent(data) would reject any value; writes nothing. */
-  public checkImport(this: TreeSelf, data: Record<string, unknown>): void {
-    StateTree.requireTree(this, "checkImport");
+  public ensureImportable(this: TreeSelf, data: Record<string, unknown>): void {
+    StateTree.requireTree(this, "ensureImportable");
     StateTree.planImport(this, data);
   }
 
@@ -112,11 +116,17 @@ export abstract class StateTree {
     data: Record<string, unknown>,
   ): Promise<void> {
     StateTree.requireTree(this, "importPersistent");
-    const writes: Promise<void>[] = [];
-    for (const [leaf, value] of StateTree.planImport(this, data)) {
-      writes.push(leaf.update(value));
-    }
-    await Promise.all(writes);
+    const plan = StateTree.planImport(this, data);
+    await StateLeaf.transaction(function stageImport() {
+      for (const [leaf, value] of plan) {
+        void leaf.update(value);
+      }
+    });
+  }
+
+  public transaction(this: TreeSelf, work: () => void): Promise<void> {
+    StateTree.requireTree(this, "transaction");
+    return StateLeaf.transaction(work);
   }
 
   public async pushPersistent(
@@ -162,8 +172,6 @@ export abstract class StateTree {
       StateTree.creating = false;
     }
 
-    // Claim the namespace before touching storage: a tree removes orphans
-    // under its own prefix, so overlapping prefixes would delete each other.
     const treeClass = tree.constructor as TreeClass;
     if (tree.namespace === "") {
       throw new Error(
@@ -171,7 +179,9 @@ export abstract class StateTree {
       );
     }
     for (const [namespace, owner] of StateTree.claimed) {
-      if (namespace === tree.namespace && owner === treeClass) continue;
+      if (namespace === tree.namespace && owner === treeClass) {
+        continue;
+      }
       if (
         namespace.startsWith(tree.namespace) === true ||
         tree.namespace.startsWith(namespace) === true
@@ -184,7 +194,9 @@ export abstract class StateTree {
     StateTree.claimed.set(tree.namespace, treeClass);
 
     for (const [name, field] of Object.entries(tree) as [string, unknown][]) {
-      if (field instanceof StateLeaf === false) continue;
+      if (field instanceof StateLeaf === false) {
+        continue;
+      }
       if (name in StateTree.prototype === true) {
         throw new Error(
           `[Aspen] Leaf name "${name}" collides with a StateTree method`,
@@ -213,10 +225,6 @@ export abstract class StateTree {
 
   // Private static methods
 
-  /**
-   * Pairs every importable entry with its leaf, checking every value first so
-   * a bad entry rejects the whole import before anything is written.
-   */
   private static planImport(
     tree: TreeSelf,
     data: Record<string, unknown>,
@@ -224,18 +232,27 @@ export abstract class StateTree {
     const plan: [StateLeaf, unknown][] = [];
     const rejected: string[] = [];
     for (const leaf of StateTree.ownLeavesOf(tree)) {
-      if (Object.hasOwn(data, leaf.storageKey) === false) continue;
-      if (IndexedDBBackend.gateway.hasItem(leaf.storageKey) === false) continue;
-      const value = data[leaf.storageKey];
-      if (leaf.accepts(value) === false) {
-        rejected.push(leaf.storageKey);
+      if (Object.hasOwn(data, leaf.storageKey) === false) {
+        continue;
+      }
+      if (IndexedDBBackend.gateway.hasItem(leaf.storageKey) === false) {
+        continue;
+      }
+      const value = leaf.upgrade(data[leaf.storageKey]);
+      try {
+        leaf.ensure(value);
+      } catch (error) {
+        if (error instanceof TypeError === false) {
+          throw error;
+        }
+        rejected.push(error.message);
         continue;
       }
       plan.push([leaf, value]);
     }
     if (rejected.length > 0) {
       throw new Error(
-        `[Aspen] Import rejected; invalid values for: ${rejected.join(", ")}. Nothing was written.`,
+        `[Aspen] Import rejected; nothing was written.\n${rejected.join("\n")}`,
       );
     }
     return plan;
@@ -254,7 +271,9 @@ export abstract class StateTree {
     if (leaves === undefined) {
       const found: StateLeaf[] = [];
       for (const value of Object.values(tree) as unknown[]) {
-        if (value instanceof StateLeaf) found.push(value);
+        if (value instanceof StateLeaf) {
+          found.push(value);
+        }
       }
       StateTree.leafCache.set(tree, found);
       return found;

@@ -1,0 +1,30 @@
+<section>
+  <h2>Transfer (transaction + nested views)</h2>
+  <p>
+    A transfer updates two leaves inside <code>grove.transaction()</code>:
+    both commit together and each balance renders once. Try moving more than
+    checking holds: the transaction throws after both writes, and both are
+    rolled back. The two balances are one <code>BalanceView</code> mounted
+    twice.
+  </p>
+  <div class="row" data-ref="balances"></div>
+  <div class="row">
+    <label class="row">
+      Amount
+      <input type="number" value="30" min="0" step="any" data-ref="amount" />
+    </label>
+    <button type="button" data-ref="transfer">Transfer to savings</button>
+    <button type="button" data-ref="reset">Reset</button>
+  </div>
+  <p class="status" data-ref="status">
+    <span data-variant="invalid" hidden>Enter a positive amount.</span>
+    <span data-variant="saving" hidden>Saving…</span>
+    <span data-variant="moved" hidden>
+      Moved <strong data-ref="movedAmount"></strong>: both balances committed together.
+    </span>
+    <span data-variant="rolledBack" hidden>
+      Rolled back, nothing written: <span data-ref="rollbackReason"></span>.
+    </span>
+    <span data-variant="reset" hidden>Balances reset.</span>
+  </p>
+</section>
