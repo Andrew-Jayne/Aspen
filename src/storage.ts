@@ -7,26 +7,26 @@ interface RemoteWatcher {
 
 type Recompute = (stored: unknown) => unknown;
 
-enum WriteKind {
-  Put,
-  Delete,
-  Modify,
-}
+const WriteKind = {
+  Put: "put",
+  Delete: "delete",
+  Modify: "modify",
+} as const;
 
 type BufferedWrite =
   | {
-      readonly kind: WriteKind.Put;
+      readonly kind: typeof WriteKind.Put;
       readonly key: string;
       readonly value: unknown;
       readonly done: PromiseWithResolvers<void>;
     }
   | {
-      readonly kind: WriteKind.Delete;
+      readonly kind: typeof WriteKind.Delete;
       readonly key: string;
       readonly done: PromiseWithResolvers<void>;
     }
   | {
-      readonly kind: WriteKind.Modify;
+      readonly kind: typeof WriteKind.Modify;
       readonly key: string;
       readonly recompute: Recompute;
       readonly done: PromiseWithResolvers<void>;

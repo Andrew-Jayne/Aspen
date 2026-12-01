@@ -1,19 +1,21 @@
 import type { Enum, EnumMembers } from "./enum.ts";
 
-enum ShapeKind {
-  String = "string",
-  Number = "number",
-  Boolean = "boolean",
-  Enum = "enum",
-  Array = "array",
-  Object = "object",
-  Record = "record",
-  Nullable = "nullable",
-  Instance = "instance",
-  Model = "model",
-  Union = "union",
-  Literal = "literal",
-}
+const ShapeKind = {
+  String: "string",
+  Number: "number",
+  Boolean: "boolean",
+  Enum: "enum",
+  Array: "array",
+  Object: "object",
+  Record: "record",
+  Nullable: "nullable",
+  Instance: "instance",
+  Model: "model",
+  Union: "union",
+  Literal: "literal",
+} as const;
+
+type ShapeKind = (typeof ShapeKind)[keyof typeof ShapeKind];
 
 type AnyShape = Shape<unknown, unknown, unknown>;
 
