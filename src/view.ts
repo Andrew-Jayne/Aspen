@@ -313,11 +313,13 @@ class View<Props = void> {
     let name = "View";
     if (definition.name !== undefined && definition.name !== null) {
       name = definition.name;
-    } else if (template.content.firstElementChild !== null) {
+    } else {
       const first = template.content.firstElementChild;
-      name = `View <${first.localName}>`;
-      if (first.classList.length > 0) {
-        name = `View <${first.localName}.${[...first.classList].join(".")}>`;
+      if (first !== null) {
+        name = `View <${first.localName}>`;
+        if (first.classList.length > 0) {
+          name = `View <${first.localName}.${[...first.classList].join(".")}>`;
+        }
       }
     }
 

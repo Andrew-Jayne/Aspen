@@ -87,9 +87,10 @@ class StateLeaf<ValueType = unknown> {
 
     if (options.migrate === undefined || options.migrate === null) {
       this.migrate = null;
-    } else if (typeof options.migrate !== "function") {
-      throw new Error("[Aspen] migrate must be a function: (old) => next");
     } else {
+      if (typeof options.migrate !== "function") {
+        throw new Error("[Aspen] migrate must be a function: (old) => next");
+      }
       this.migrate = options.migrate;
     }
 
@@ -456,20 +457,24 @@ class StateLeaf<ValueType = unknown> {
       console.info(
         `[Aspen] Restored default for missing leaf: ${binding.name}`,
       );
-    } else if (this.accepts(storage.getItem(storageKey)) === false) {
+    } else {
       const stored = storage.getItem(storageKey);
-      const upgraded = this.upgrade(stored);
-      if (upgraded !== stored && this.accepts(upgraded) === true) {
-        writes.push(
-          storage.setItem(storageKey, this.shape.dump(this.ensure(upgraded))),
-        );
-        console.info(`[Aspen] Migrated stored value for "${binding.name}"`);
-      } else {
-        console.warn(
-          `[Aspen] Stored value for "${binding.name}" no longer fits its shape; resetting to default. The discarded value:`,
-          stored,
-        );
-        writes.push(storage.setItem(storageKey, this.shape.dump(this.default)));
+      if (this.accepts(stored) === false) {
+        const upgraded = this.upgrade(stored);
+        if (upgraded !== stored && this.accepts(upgraded) === true) {
+          writes.push(
+            storage.setItem(storageKey, this.shape.dump(this.ensure(upgraded))),
+          );
+          console.info(`[Aspen] Migrated stored value for "${binding.name}"`);
+        } else {
+          console.warn(
+            `[Aspen] Stored value for "${binding.name}" no longer fits its shape; resetting to default. The discarded value:`,
+            stored,
+          );
+          writes.push(
+            storage.setItem(storageKey, this.shape.dump(this.default)),
+          );
+        }
       }
     }
 

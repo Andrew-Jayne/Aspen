@@ -679,26 +679,38 @@ class Shape<Value, Data = Value, Input = Value> {
     value: unknown,
   ): Parsed {
     let received: string = typeof value;
-    if (value === null) {
-      received = "null";
-    } else if (typeof value === "string") {
-      let shown = value;
-      if (value.length > 40) {
-        shown = `${value.slice(0, 40)}…`;
+    switch (typeof value) {
+      case "string": {
+        let shown = value;
+        if (value.length > 40) {
+          shown = `${value.slice(0, 40)}…`;
+        }
+        received = `string ${JSON.stringify(shown)}`;
+        break;
       }
-      received = `string ${JSON.stringify(shown)}`;
-    } else if (typeof value === "number" || typeof value === "boolean") {
-      received = `${typeof value} ${String(value)}`;
-    } else if (Array.isArray(value) === true) {
-      received = "Array";
-    } else if (typeof value === "object") {
-      const prototype: unknown = Object.getPrototypeOf(value);
-      if (prototype === null) {
-        received = "null-prototype object";
-      } else if (prototype === Object.prototype) {
+      case "number":
+      case "boolean":
+        received = `${typeof value} ${String(value)}`;
+        break;
+      case "object": {
+        if (value === null) {
+          received = "null";
+          break;
+        }
+        if (Array.isArray(value) === true) {
+          received = "Array";
+          break;
+        }
+        const prototype: unknown = Object.getPrototypeOf(value);
+        if (prototype === null) {
+          received = "null-prototype object";
+          break;
+        }
         received = "object";
-      } else {
-        received = Object(value).constructor.name;
+        if (prototype !== Object.prototype) {
+          received = Object(value).constructor.name;
+        }
+        break;
       }
     }
     return {

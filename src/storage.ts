@@ -7,20 +7,26 @@ interface RemoteWatcher {
 
 type Recompute = (stored: unknown) => unknown;
 
+enum WriteKind {
+  Put,
+  Delete,
+  Modify,
+}
+
 type BufferedWrite =
   | {
-      readonly kind: "put";
+      readonly kind: WriteKind.Put;
       readonly key: string;
       readonly value: unknown;
       readonly done: PromiseWithResolvers<void>;
     }
   | {
-      readonly kind: "delete";
+      readonly kind: WriteKind.Delete;
       readonly key: string;
       readonly done: PromiseWithResolvers<void>;
     }
   | {
-      readonly kind: "modify";
+      readonly kind: WriteKind.Modify;
       readonly key: string;
       readonly recompute: Recompute;
       readonly done: PromiseWithResolvers<void>;
@@ -174,7 +180,7 @@ export class IndexedDBBackend {
     const stored = IndexedDBBackend.freeze(structuredClone(value));
     this.cache.set(key, stored);
     return this.stage({
-      kind: "put",
+      kind: WriteKind.Put,
       key,
       value: stored,
       done: Promise.withResolvers<void>(),
@@ -186,7 +192,7 @@ export class IndexedDBBackend {
     this.rememberForRollback(key);
     this.cache.delete(key);
     return this.stage({
-      kind: "delete",
+      kind: WriteKind.Delete,
       key,
       done: Promise.withResolvers<void>(),
     });
@@ -202,7 +208,7 @@ export class IndexedDBBackend {
     this.rememberForRollback(key);
     this.cache.set(key, IndexedDBBackend.freeze(structuredClone(optimistic)));
     return this.stage({
-      kind: "modify",
+      kind: WriteKind.Modify,
       key,
       recompute,
       done: Promise.withResolvers<void>(),
@@ -458,29 +464,33 @@ export class IndexedDBBackend {
           while (index < batch.length) {
             const write = batch[index] as BufferedWrite;
             index += 1;
-            if (write.kind === "put") {
-              store.put(write.value, write.key);
-            } else if (write.kind === "delete") {
-              store.delete(write.key);
-            } else {
-              const read = store.get(write.key);
-              read.onsuccess = () => {
-                seen.set(write, {
-                  present: read.result !== undefined,
-                  value: IndexedDBBackend.freeze(read.result),
-                });
-                try {
-                  const next = IndexedDBBackend.freeze(
-                    structuredClone(write.recompute(read.result)),
-                  );
-                  store.put(next, write.key);
-                  recomputed.set(write, next);
-                } catch (error) {
-                  refused.set(write, error);
-                }
-                issueNext();
-              };
-              return;
+            switch (write.kind) {
+              case WriteKind.Put:
+                store.put(write.value, write.key);
+                break;
+              case WriteKind.Delete:
+                store.delete(write.key);
+                break;
+              case WriteKind.Modify: {
+                const read = store.get(write.key);
+                read.onsuccess = () => {
+                  seen.set(write, {
+                    present: read.result !== undefined,
+                    value: IndexedDBBackend.freeze(read.result),
+                  });
+                  try {
+                    const next = IndexedDBBackend.freeze(
+                      structuredClone(write.recompute(read.result)),
+                    );
+                    store.put(next, write.key);
+                    recomputed.set(write, next);
+                  } catch (error) {
+                    refused.set(write, error);
+                  }
+                  issueNext();
+                };
+                return;
+              }
             }
           }
         };
@@ -489,33 +499,38 @@ export class IndexedDBBackend {
           const changed = new Set<string>();
           for (const write of batch) {
             this.countPending(write.key, -1);
-            if (write.kind === "put") {
-              // WHY THE FUCK IS THIS NOT A SWITCH WITH AN ENUM
-              this.committed.set(write.key, write.value);
-              write.done.resolve();
-            } else if (write.kind === "delete") {
-              this.committed.delete(write.key);
-              write.done.resolve();
-            } else if (refused.has(write) === true) {
-              const found = seen.get(write);
-              if (found !== undefined && found.present === true) {
-                this.committed.set(write.key, found.value);
-              }
-              if (this.restoreCommitted(write.key) === true) {
-                changed.add(write.key);
-              }
-              write.done.reject(refused.get(write));
-            } else {
-              const landed = recomputed.get(write);
-              this.committed.set(write.key, landed);
-              if (
-                this.pendingWrites.has(write.key) === false &&
-                Shape.sameData(this.cache.get(write.key), landed) === false
-              ) {
-                this.cache.set(write.key, landed);
-                changed.add(write.key);
-              }
-              write.done.resolve();
+            switch (write.kind) {
+              case WriteKind.Put:
+                this.committed.set(write.key, write.value);
+                write.done.resolve();
+                break;
+              case WriteKind.Delete:
+                this.committed.delete(write.key);
+                write.done.resolve();
+                break;
+              case WriteKind.Modify:
+                if (refused.has(write) === true) {
+                  const found = seen.get(write);
+                  if (found !== undefined && found.present === true) {
+                    this.committed.set(write.key, found.value);
+                  }
+                  if (this.restoreCommitted(write.key) === true) {
+                    changed.add(write.key);
+                  }
+                  write.done.reject(refused.get(write));
+                } else {
+                  const landed = recomputed.get(write);
+                  this.committed.set(write.key, landed);
+                  if (
+                    this.pendingWrites.has(write.key) === false &&
+                    Shape.sameData(this.cache.get(write.key), landed) === false
+                  ) {
+                    this.cache.set(write.key, landed);
+                    changed.add(write.key);
+                  }
+                  write.done.resolve();
+                }
+                break;
             }
           }
           this.notifyWatchers(changed);
